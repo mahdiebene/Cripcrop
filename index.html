@@ -1,0 +1,48 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta
+      name="viewport"
+      content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover"
+    />
+    <title>Cripcrop · Garden Club</title>
+    <meta name="theme-color" content="#183c32" />
+    <link rel="manifest" href="./app.webmanifest" />
+    <link rel="icon" href="./192.png" />
+    <link rel="apple-touch-icon" href="./192.png" />
+  </head>
+  <body>
+    <canvas id="world"></canvas>
+    <div id="hud">
+      <div id="top">
+        <button id="money" data-action="business"></button
+        ><button id="pause" data-action="home" aria-label="Pause"></button>
+      </div>
+      <button id="goal" data-action="contracts">
+        <span id="label"></span><b id="percent"></b>
+        <div class="bar"><i></i></div>
+      </button>
+      <div id="bonus"></div>
+      <div id="toast"></div>
+      <div id="fps"></div>
+      <div id="guide"></div>
+      <div id="bottom">
+        <button data-action="worlds" id="map" aria-label="Worlds"></button
+        ><button data-action="up" id="up"></button
+        ><button data-action="garage" id="garage" aria-label="Garage"></button>
+      </div>
+      <button id="tutorial" data-action="skip">
+        Drag anywhere to mow <small>Skip ✕</small>
+      </button>
+    </div>
+    <div id="stick"><div></div></div>
+    <div id="overlay" hidden>
+      <section>
+        <header></header>
+        <main></main>
+      </section>
+    </div>
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>

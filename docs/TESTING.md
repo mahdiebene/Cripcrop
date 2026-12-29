@@ -1,0 +1,33 @@
+# Cripcrop verification
+
+## Reproduce
+
+Use Node 24 and run `npm ci`, `npm run build` and `npm test`. To exercise the production page, leave `npm run preview` running in one terminal and use `npm run browser` in another with either the CHROME environment variable pointing at a Chromium executable or CDP pointing at an already running Chromium debugging endpoint. PREVIEW overrides the default http://127.0.0.1:4173/ URL. The browser suite creates an isolated context and writes captures under shots/.
+
+## Results
+
+| Check | Result |
+| --- | --- |
+| TypeScript and Vite production build | Passed. The main bundle including Three.js exceeds Vite's 500 kB warning threshold. About 147 kB gzipped. |
+| Offline assets | Icons and precache entries verified. A fresh browser session loaded, installed the service worker, and reloaded with the network disabled. |
+| Touch and lifecycle | Continuous emulated touch drag moved the mower and cut 105 clusters in a sampled run. Synthetic blur and focus stopped motion. A reload restored the exact packed field and cut count. |
+| Interfaces | Opened garage, tuning, workshop, jobs, settings, regions, records, crews, field book, expansion, achievements, help, relaxation and trial selectors. The automated menu check verifies rendered content, not every control combination. |
+| Movement and collection | Straight pass, coverage across the center of the deck and recutting the same swath without duplicate harvest passed. |
+| Saves and edge cases | Packed field round trip, truncated file rejection, damaged primary recovery, offline cap, rapid purchases to upgrade caps, large balances and mode isolation passed. |
+| World generation | A flood fill on 0.25 m samples checked starter-deck reach from spawn on the 140 route layouts and 120 region/trial combinations. |
+| Progression | All 140 career transitions and eight trial completion paths ran. Failure checks for time and protected flowers passed. Purchased and moved all 12 machines, capped upgrades and switched sectors. |
+| Extended simulation | Six blocks of 36,000 steps at a simulated 60 Hz, with periodic field changes. One measured run used 9.03–9.07 MB of Node heap after forced collection. This measures simulation objects only. |
+
+Browser checks used Playwright Core and a native Termux headless Chromium 159 process with ANGLE and Mesa software rendering. Mobile contexts used touch emulation and a device scale factor of 1. The HUD stayed within the viewport while resizing the same session through **360 × 800**, **393 × 873**, **412 × 915**, **800 × 360**, **915 × 412**, **1280 × 720** and **1920 × 1080**. The README contains portrait captures. No hardware FPS, battery or thermal figures are inferred from headless rendering.
+
+## Balance
+
+In a simple steering simulation the first affordable upgrade appeared at 46.5 seconds. The route model estimates about 13 minutes to region two and 699 minutes for all regions. It divides planted area by nominal deck width and speed and applies a 1.5 route factor. The simulation buys the next machine when affordable. Upgrades, worker earnings, inefficient routes, and different player choices can change these estimates. Automated lane sweeps reposition the mower between samples. They test actual cutting and accounting but do not measure wall-clock player completion times.
+
+## Limits and device checks still needed
+
+- Verify physical touch feel, vibration, audio mix, rotation during a live gesture, Android installation and sustained GPU performance on target hardware. Long-term retention and actual campaign duration are unverified.
+- Grass, water and shadow details are stylized. Machine families share components and some regions reuse props. Resistance slows an underpowered machine instead of requiring a hard unlock. The business simulates crew routes through passive rates.
+- The offline cache requires a successful initial load. Storage is browser-local. Very long endless exploration can eventually fill storage, and private browsing may discard saves. Export periodically.
+- No bundled music track was available for this build. The settings screen supports importing a local audio file for background playback.
+- A Vercel deployment and live-domain installation were outside this verification. The production folder was served locally.

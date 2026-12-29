@@ -1,0 +1,25 @@
+{
+  "name": "cripcrop",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "vite --host 0.0.0.0",
+    "build": "tsc --noEmit && vite build && node cache.mjs",
+    "preview": "vite preview --host 0.0.0.0",
+    "test": "node --experimental-strip-types tests/sim.mjs && node --expose-gc --experimental-strip-types tests/extended.mjs",
+    "browser": "node tests/browser.mjs"
+  },
+  "dependencies": {
+    "three": "0.180.0",
+    "@fontsource/nunito": "5.2.6"
+  },
+  "devDependencies": {
+    "@types/three": "0.180.0",
+    "typescript": "5.9.3",
+    "vite": "6.4.1",
+    "playwright-core": "1.55.0",
+    "pngjs": "7.0.0",
+    "prettier": "3.6.2"
+  }
+}

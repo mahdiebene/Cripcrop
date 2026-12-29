@@ -1,0 +1,20 @@
+{
+  "name": "Cripcrop · Garden Club",
+  "short_name": "Cripcrop",
+  "id": "./",
+  "start_url": "./",
+  "scope": "./",
+  "display": "fullscreen",
+  "orientation": "any",
+  "background_color": "#86ba42",
+  "theme_color": "#183c32",
+  "icons": [
+    { "src": "192.png", "sizes": "192x192", "type": "image/png" },
+    {
+      "src": "512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any maskable"
+    }
+  ]
+}
