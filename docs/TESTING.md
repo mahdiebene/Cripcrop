@@ -4,6 +4,10 @@
 
 Use Node 24 and run `npm ci`, `npm run build` and `npm test`. To exercise the production page, leave `npm run preview` running in one terminal and use `npm run browser` in another with either the CHROME environment variable pointing at a Chromium executable or CDP pointing at an already running Chromium debugging endpoint. PREVIEW overrides the default http://127.0.0.1:4173/ URL. Run `npm run phone` with the same setup to exercise touch controls, installation and the JavaScript used in the Android app. The browser tests create isolated contexts and write captures under shots/. For the APK checks, see [the Android build instructions](../android/README.md).
 
+## Version 1.1.1 steering
+
+At 60 Hz the starter mower now reaches 85° of a 90° turn in 0.37 seconds, up from 0.20 seconds. Its peak turn rate is 378° per second. Simulated straight travel over two seconds matched the previous release at 30, 60, 90 and 120 Hz. The reversal test checks the same return distance after 1.2 seconds to allow for the longer turn. These are simulation measurements.
+
 ## Version 1.1.0 results
 
 | Check | Result |

@@ -126,6 +126,7 @@ export class Game {
   lastSave = -1
   speed = 0
   turnRate = 0
+  private reversing = false
   pace = 0
   drag = 1
   idle = 0
@@ -269,6 +270,7 @@ export class Game {
       p.slots[key] = r
     }
     this.r = r
+    this.reversing = false
     this.tip = ''
     this.since = this.load = this.kind = 0
     this.adjacent.clear()
@@ -448,16 +450,21 @@ export class Game {
     const delta = push
       ? Math.atan2(Math.sin(target - r.a), Math.cos(target - r.a))
       : 0
-    const steering =
-      (m === 6 ? 34 : 14 + m * 0.32) *
-      (1 + 0.15 * this.lv(4)) *
-      (1 + 0.16 * Math.abs(delta))
-    const yaw = delta * (1 - Math.exp(-dt * steering))
+    // Bound angular speed independently of drive speed. Ease into the
+    // requested heading so small thumb corrections don't snap the chassis.
+    const steering = (m === 6 ? 1.52 : 1 + m * 0.018) * (1 + 0.15 * this.lv(4))
+    const maxYaw = dt * 6.6 * steering
+    const yaw = clamp(
+      delta * (1 - Math.exp(-dt * 9 * steering)),
+      -maxYaw,
+      maxYaw,
+    )
     r.a += yaw
     this.turnRate +=
       (clamp(yaw / dt, -9, 9) - this.turnRate) * (1 - Math.exp(-dt * 13))
     // Brake into an about-face instead of drawing a wide loop into obstacles.
-    const pivot = Math.max(0, -Math.cos(delta))
+    this.reversing = Math.abs(delta) > (this.reversing ? 0.8 : 2.35)
+    const pivot = this.reversing ? 1 : Math.max(0, -Math.cos(delta))
     push *= 1 - 0.92 * pivot
     if (push || r.dist) r.sec += dt
     let max =

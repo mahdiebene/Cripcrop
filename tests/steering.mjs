@@ -36,7 +36,18 @@ const drive = (fps) => {
   const g = new Game()
   for (let i = 0; i < fps * 2; i++) g.advance(1 / fps, 0, -1)
   const z = g.r.z
-  for (let i = 0; i < fps; i++) g.advance(1 / fps, 0, 1)
+  assert(Math.abs(z - 2.51) < 0.015, 'unchanged straight travel')
+  const corner = new Game()
+  for (let i = 0; i < fps * 0.5; i++) {
+    const before = corner.r.a
+    corner.advance(1 / fps, 1, 0)
+    assert(Math.abs(corner.r.a - before) * fps <= 6.601, 'turn rate limit')
+    if (i + 1 === fps / 5)
+      assert(Math.abs(corner.r.a) < 1.3, 'corner snapped too soon')
+  }
+  assert(Math.abs(corner.r.a + Math.PI / 2) < 0.05, 'corner still drifting')
+  // Allow the longer turn, then require the same return distance.
+  for (let i = 0; i < fps * 1.2; i++) g.advance(1 / fps, 0, 1)
   assert(Math.abs(g.r.x) < 0.23, 'wide reversal')
   assert(g.r.z - z > 1.65, 'turn too slow')
   const end = g.r.z

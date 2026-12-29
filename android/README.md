@@ -28,10 +28,10 @@ python3 android/build.py
 
 The script packages the current dist files, compiles the activity and signs the app. It verifies signatures, ZIP alignment and the contents of each game asset, then writes release/Cripcrop.apk and dist/Cripcrop.apk. Commit the public APK to publish the download. A regular Vercel build copies that release unchanged. Rebuild the APK whenever you publish new game code for Android.
 
-## Version 1.1.0
+## Version 1.1.1
 
-- Package ID `com.mahdiebene.cripcrop`, version code 2, min SDK 26, target SDK 35
-- APK SHA-256 `7829e58c17e8d2303e8e8f55ca9401b477cb497ce0beb7e6505e13697c2991b1`
+- Package ID `com.mahdiebene.cripcrop`, version code 3, min SDK 26, target SDK 35
+- APK SHA-256 `832f56649b35342387662a27b2a8d18330743c9c05c03547865db899cef008ae`
 - Signing certificate SHA-256 `ad408b765c5ea3e7265646516b5142ce209c86f426f84adfea6d47b0d6a48bc5`
 
 See Android's guides to [loading local WebView content](https://developer.android.com/develop/ui/views/layout/webapps/load-local-content) and [verifying APK signatures](https://developer.android.com/tools/apksigner).
