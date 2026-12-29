@@ -16,7 +16,7 @@ aapt = env.get("AAPT2", tools / "aapt2")
 d8 = ["java","-Xmx512m","-cp",env["D8_JAR"],"com.android.tools.r8.D8"] if "D8_JAR" in env else [tools / "d8"]
 sign = ["java","-Xmx256m","-jar",env["APKSIGNER_JAR"]] if "APKSIGNER_JAR" in env else [tools / "apksigner"]
 apk = project / "release/Cripcrop.apk"
-files = [p for p in dist.rglob("*") if p.is_file() and p.suffix != ".apk" and p.name != "sw.js"]
+files = [p for p in dist.rglob("*") if p.is_file() and p.suffix != ".apk" and p.name not in ("sw.js", "cripcrop-garden.jpg")]
 assert (dist / "index.html") in files, "Run npm run build first"
 assert api.is_file(), "Set ANDROID_HOME or ANDROID_JAR"
 keystore = Path(env["CRIPCROP_KEYSTORE"])

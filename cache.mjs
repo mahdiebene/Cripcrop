@@ -49,6 +49,7 @@ const paths = [
       (f) =>
         fs.statSync('dist/' + f).isFile() &&
         f !== 'sw.js' &&
+        f !== 'cripcrop-garden.jpg' &&
         f !== 'Cripcrop.apk',
     )
     .map((f) => './' + f),
