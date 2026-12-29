@@ -2,7 +2,19 @@
 
 ## Reproduce
 
-Use Node 24 and run `npm ci`, `npm run build` and `npm test`. To exercise the production page, leave `npm run preview` running in one terminal and use `npm run browser` in another with either the CHROME environment variable pointing at a Chromium executable or CDP pointing at an already running Chromium debugging endpoint. PREVIEW overrides the default http://127.0.0.1:4173/ URL. Run `npm run phone` with the same setup to exercise touch controls, installation and the JavaScript used in the Android app. The browser tests create isolated contexts and write captures under shots/. For the APK checks, see [the Android build instructions](../android/README.md).
+Use Node 24 and run `npm ci`, `npm run build` and `npm test`. To exercise the production page, leave `npm run preview` running in one terminal and use `npm run browser` in another with either the CHROME environment variable pointing at a Chromium executable or CDP pointing at an already running Chromium debugging endpoint. PREVIEW overrides the default http://127.0.0.1:4173/ URL. Run `npm run phone` with the same setup to exercise touch controls, installation and the JavaScript used in the Android app. Run `npm run playtest` against the same preview for held-input handoffs, end-of-job behavior, challenge retry, focus mode, rotation during a swipe and a selection of different gardens. The browser tests create isolated contexts and write captures under shots/. For the APK checks, see [the Android build instructions](../android/README.md).
+
+## Version 1.2.0
+
+| Check | Result |
+| --- | --- |
+| Driving | The starter still uses the previous drive and steering values. Straight travel, sharp turns, reversing, braking, controller response and migration of existing settings passed at simulated 30, 60, 90 and 120 Hz. |
+| Camera | Recorded a forward pass, a corner, a reversal and a stop. The largest deviation from the 60 Hz camera path was 4.3 cm. Suspension settled without overshooting at 10 through 120 Hz. |
+| Grass and effects | Checked the mapping from field cells to grass instances, bounded dirty ranges and detail changes for fields up to 110 m. Tested clipping and track limits, world-relative weather, no-motion mode and drone cuts across an Endless sector boundary. |
+| Touch controls | Dragging from the upgrade button transfers control to the mower. The compact HUD leaves the balance, progress meter and Pause visible. Focus and Relax retain only Pause during normal passes. Trial limits remain visible. |
+| Payouts | Checked crossing 95% with a finger down, a single payout, the optional summary, the next job, the 100% bonus from a partial save and the remaining hopper balance. Checked a timed failure, retry and rotation during a drag. |
+| Progression | Exercised 140 career transitions, 120 generated challenge maps and eight trial completion paths. Checked purchases to upgrade caps, large balances, offline income, interrupted saves and backup recovery. |
+| Simulation memory | Six ten-minute blocks at a simulated 60 Hz used 9.08–9.13 MB of Node heap after forced collection. This excludes rendering, the browser and GPU memory. |
 
 ## Version 1.1.1 steering
 
@@ -30,11 +42,11 @@ Browser checks used Playwright Core and a native Termux headless Chromium 159 pr
 
 ## Balance
 
-In a simple steering simulation the first affordable upgrade appeared at 41.0 seconds. The route model estimates about 13 minutes to region two and 698 minutes for all regions. It divides planted area by nominal deck width and speed and applies a 1.5 route factor. The simulation buys the next machine when affordable. Upgrades, worker earnings, inefficient routes, and different player choices can change these estimates. Automated lane sweeps reposition the mower between samples. They test actual cutting and accounting but do not measure wall-clock player completion times.
+In the 1.2.0 steering simulation the first affordable upgrade appeared at 43.3 seconds. The route model estimates about 13 minutes to region two and 698 minutes for all regions. It divides planted area by nominal deck width and speed and applies a 1.5 route factor. The simulation buys the next machine when affordable. Upgrades, worker earnings, inefficient routes, and different player choices can change these estimates. Automated lane sweeps reposition the mower between samples. They test actual cutting and accounting but do not measure wall-clock player completion times.
 
 ## Limits and device checks still needed
 
-- Verify physical touch feel, vibration, audio mix, rotation during a live gesture, APK and PWA installation, native file pickers and sustained GPU performance on target hardware. Long-term retention and actual campaign duration are unverified.
+- Verify physical touch feel, vibration, audio mix, rotation during a real device gesture, APK and PWA installation, native file pickers and sustained GPU performance on target hardware. Long-term retention and actual campaign duration are unverified.
 - Grass, water and shadow details are stylized. Machine families share components and some regions reuse props. Resistance slows an underpowered machine instead of requiring a hard unlock. The business simulates crew routes through passive rates.
 - The offline cache requires a successful initial load. Storage is local to each browser or app. Very long endless exploration can eventually fill storage, and private browsing may discard saves. Export periodically.
 - No bundled music track was available for this build. The settings screen supports importing a local audio file for background playback.

@@ -10,7 +10,7 @@ Your browser and APK saves are separate. Use **Pause → Settings → Export sav
 
 ## How the package works
 
-The activity serves local files from the APK at the WebView app-assets origin. It intercepts asset requests and rejects external navigation. The app requests vibration permission only. No server, internet permission, account or external storage permission is needed. Save export, import and music selection use Android's document picker. The service worker stays in the web build.
+The activity serves local files from the APK at the WebView app-assets origin. It intercepts asset requests and rejects external navigation. The app requests vibration permission only. No server, internet permission, account or external storage permission is needed. Save export, import and music selection use Android's document picker. The service worker and the social sharing image stay in the web build.
 
 ## Building and signing
 
@@ -28,10 +28,10 @@ python3 android/build.py
 
 The script packages the current dist files, compiles the activity and signs the app. It verifies signatures, ZIP alignment and the contents of each game asset, then writes release/Cripcrop.apk and dist/Cripcrop.apk. Commit the public APK to publish the download. A regular Vercel build copies that release unchanged. Rebuild the APK whenever you publish new game code for Android.
 
-## Version 1.1.1
+## Version 1.2.0
 
-- Package ID `com.mahdiebene.cripcrop`, version code 3, min SDK 26, target SDK 35
-- APK SHA-256 `832f56649b35342387662a27b2a8d18330743c9c05c03547865db899cef008ae`
+- Package ID `com.mahdiebene.cripcrop`, version code 4, min SDK 26, target SDK 35
+- APK SHA-256 `49e86199fa9be7d743331c37af3e8725ca9cb0faf7cf8e276220fedd42835a2c`
 - Signing certificate SHA-256 `ad408b765c5ea3e7265646516b5142ce209c86f426f84adfea6d47b0d6a48bc5`
 
 See Android's guides to [loading local WebView content](https://developer.android.com/develop/ui/views/layout/webapps/load-local-content) and [verifying APK signatures](https://developer.android.com/tools/apksigner).

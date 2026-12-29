@@ -1,0 +1,224 @@
+import * as T from 'three'
+import { colors } from './data.ts'
+import type { Field } from './field.ts'
+
+export const uniforms = {
+  shadows: { value: 1 },
+  travel: { value: new T.Vector2() },
+  clock: { value: 0 },
+  elapsed: { value: 0 },
+  wind: { value: 1 },
+  deck: { value: new T.Vector3() },
+  light: { value: new T.Vector3(1, 1, 1) },
+  scan: { value: 0 },
+  contrast: { value: 0 },
+  detail: { value: 1 },
+  protectedBeds: { value: 0 },
+}
+export const grass = new T.ShaderMaterial({
+  side: T.DoubleSide,
+  uniforms,
+  vertexShader: `
+attribute vec4 spot;
+attribute vec3 tint;
+attribute vec2 cutInfo;
+attribute float shadowWeight;
+uniform float shadows;
+uniform vec2 travel;
+uniform float clock,elapsed,wind,scan,contrast,detail,protectedBeds;
+uniform vec3 deck,light;
+varying vec3 shade;
+varying vec3 blossom;
+void main(){
+ vec2 base=spot.xy;
+ vec2 world=base+modelMatrix[3].xz;
+ float seed=spot.w, kind=mod(spot.z,16.);
+ float blade=position.z;
+ vec2 pos=base;
+ float y=position.y;
+ float state=cutInfo.x;
+ float age=elapsed-cutInfo.y;
+ vec3 c=tint;
+ float grain=sin(base.x*.98+sin(base.y))+cos(base.y*1.4+seed*.55);
+ float height;
+ blossom=vec3(0.);
+ if(state>0.){
+   // Each clump spreads into a short overlapping fan with a few standing
+   // ends. A narrow wash of pale green settles behind the deck.
+   float fresh=1.-smoothstep(.06,.86,age);
+   float lay=state-2.;
+   c=mix(vec3(.386,.738,.307),vec3(.74,.95,.44),contrast);
+   c*=1.+.088*lay+.023*grain+.032*(seed-.5);
+   c+=vec3(.17,.158,.041)*fresh;
+   if(blade==7.){
+     float tip=abs(y);
+     pos+=vec2(position.x*.027+tip*(seed-.5)*.111, .048*y+.12*(seed-.5));
+     height=.037+tip*(.041+.045*fresh);
+     c*=.951+tip*.139;
+   }else{
+     float angle=(blade+position.x*.5)*(6.283185/detail)+seed;
+     pos+=vec2(cos(angle),sin(angle))*(1.-y)*.252;
+     height=.024+.010*seed;
+     c*=.989+.018*y;
+   }
+   y=1.;
+ }else{
+   bool scanned=spot.z>=16.&&scan>0.;
+   bool flower=blade==7.;
+   bool bloom=scanned||kind==4.||(kind==5.&&seed>.65-protectedBeds*.3)||(kind>9.&&seed>.62);
+   if(flower&&!bloom){
+     gl_Position=vec4(0.,0.,2.,1.);
+     return;
+   }
+   float wave=sin(world.x*1.25+clock*1.76+world.y*.7+seed*.61)*wind;
+   vec2 away=world-deck.xy;
+   float radius=length(away);
+   float bend=1.-smoothstep(deck.z*.84,deck.z+.57,radius);
+   vec2 press=(travel*.183+away/max(.15,radius)*.095)*bend;
+   vec2 drift=press+vec2(.071,.025)*wave;
+   float rise=smoothstep(.0,.96,age-seed*.26);
+   height=(.34+.227*seed)*rise;
+   if(kind==1.||kind==6.)height*=1.46;
+   if(kind==2.||kind==3.)height*=1.2;
+   if(kind>7.)height*=1.64;
+   height*=1.-.54*bend;
+   if(flower){
+     c=scanned?vec3(1.,.45,.018):kind==5.?
+       (seed>.82?vec3(1.,.56,.45):vec3(1.,1.,.92)):vec3(1.,.92,.36);
+     vec2 corner=vec2(position.x+position.y,position.y-position.x);
+     blossom=vec3(corner,scanned?2.:1.);
+     c*=.88+.12*seed;
+     float petal=scanned?.158+.024*sin(clock*4.):.064+.037*seed+.035*protectedBeds;
+     pos+=drift+vec2(corner.x,-corner.y)*petal*rise;
+     height=height*1.09+.034*corner.y*rise;
+     y=1.;
+   }else{
+     float angle=seed*6.283+blade*2.4;
+     vec2 ray=vec2(cos(angle),sin(angle));
+     float variation=fract(seed*33.+blade*.21);
+     pos+=ray*(.035+.09*variation);
+     pos+=vec2(position.x*.087,0.)+y*(ray*.084+drift);
+     height*=.86+.24*variation;
+     c*=.44+.52*y+.17*seed+.055*grain+.038*wave;
+     c*=1.-.17*bend;
+     c+=vec3(.107,.057,.016)*y;
+     if(kind==11.)c+=vec3(.15,.2,.27)*pow(max(0.,wave),5.);
+     if(kind>=10.)c+=.13*sin(seed*71.+clock*3.);
+   }
+ }
+ float clouds=smoothstep(.15,1.8,sin(world.x*.32+clock*.1)+sin(world.y*.52+world.x*.23+clock*.18));
+ shade=c*light*(1.-shadows*(shadowWeight+clouds*.066));
+ gl_Position=projectionMatrix*modelViewMatrix*vec4(pos.x,height*y,pos.y,1.);
+}`,
+  fragmentShader: `
+varying vec3 shade;
+varying vec3 blossom;
+void main(){
+ vec3 c=shade;
+ if(blossom.z>.5){
+   vec2 p=vec2(abs(blossom.x),blossom.y);
+   if(blossom.z>1.5){
+     if(p.x+abs(p.y)>.96)discard;
+     if(p.x+abs(p.y)<.51)c=vec3(1.,1.,.79);
+   }else{
+     vec2 a=p-vec2(.0,.55),b=p-vec2(.52,.17),d=p-vec2(.32,-.445);
+     float center=dot(p,p);
+     if(center<.101)c=vec3(1.,.68,.075);
+     else if(min(dot(a,a),min(dot(b,b),dot(d,d)))>.168)discard;
+   }
+ }
+ gl_FragColor=vec4(c,1.);
+}`,
+})
+export function turf(f: Field) {
+  const meshes: T.Mesh<T.InstancedBufferGeometry>[] = []
+  const chunks: T.InstancedBufferAttribute[] = []
+  const columns = Math.ceil(f.n / 32)
+  // The slot within a 32x32 chunk fits in two bytes, including edge chunks.
+  const slots = new Uint16Array(f.cut.length)
+  let previousDetail = 0
+  for (let j = 0; j < f.n; j += 32)
+    for (let k = 0; k < f.n; k += 32) {
+      let geo = new T.InstancedBufferGeometry(),
+        vertices: number[] = [],
+        spot: number[] = [],
+        tint: number[] = [],
+        states: number[] = [],
+        count = 0,
+        weights: number[] = []
+      // Flower quad first. Lower presets skip the last fan vertices entirely.
+      vertices.push(-1, 0, 7, 0, -1, 7, 1, 0, 7, 1, 0, 7, 0, 1, 7, -1, 0, 7)
+      for (let i = 0; i < 7; i++) vertices.push(-1, 0, i, 1, 0, i, 0.14, 1, i)
+      for (let z = j; z < Math.min(j + 32, f.n); z++)
+        for (let x = k; x < Math.min(k + 32, f.n); x++) {
+          let id = z * f.n + x,
+            p = f.cells[id]
+          if (!p) continue
+          let shade = 0
+          for (let o of f.near(p.x, p.z)) {
+            let ratio =
+              Math.hypot(p.x - o.x - 0.39 * o.r, p.z - o.z + 0.37 * o.r) / o.r
+            shade = Math.max(shade, Math.max(0, 1.82 - ratio) * 0.36)
+          }
+          weights.push(shade)
+          slots[id] = count++
+          spot.push(
+            p.x,
+            p.z,
+            p.t + (p.loot < 0 ? 0 : 16),
+            (p.x * 43.78 + p.z * 13.45 + 5000) % 1,
+          )
+          const c = colors[p.t]
+          tint.push((c >> 16) / 255, ((c >> 8) & 255) / 255, (c & 255) / 255)
+          states.push(f.cut[id], -10)
+        }
+      let attr = new T.InstancedBufferAttribute(
+        new Float32Array(states),
+        2,
+      ).setUsage(T.DynamicDrawUsage)
+      chunks.push(attr)
+      geo.setAttribute(
+        'shadowWeight',
+        new T.InstancedBufferAttribute(new Float32Array(weights), 1),
+      )
+      geo.setAttribute('position', new T.Float32BufferAttribute(vertices, 3))
+      geo.setAttribute(
+        'spot',
+        new T.InstancedBufferAttribute(new Float32Array(spot), 4),
+      )
+      geo.setAttribute(
+        'tint',
+        new T.InstancedBufferAttribute(new Float32Array(tint), 3),
+      )
+      geo.setAttribute('cutInfo', attr)
+      geo.instanceCount = count
+      geo.boundingSphere = new T.Sphere(
+        new T.Vector3(k * 0.25 + 4 - f.half, 0.5, j * 0.25 + 4 - f.half),
+        6.5,
+      )
+      meshes.push(new T.Mesh(geo, grass))
+    }
+  function detail(blades: number) {
+    if (previousDetail === blades) return
+    previousDetail = blades
+    for (const mesh of meshes) mesh.geometry.setDrawRange(0, 6 + 3 * blades)
+  }
+
+  function changed(id: number, time: number) {
+    const chunk =
+      Math.floor(id / (f.n * 32)) * columns + Math.floor((id % f.n) / 32)
+    const a = chunks[chunk],
+      slot = slots[id],
+      at = slot * 2
+    a.setXY(slot, f.cut[id], time)
+    // Keep one bounded dirty range even if a hidden patch regrows offscreen.
+    const range = a.updateRanges[0]
+    if (range) {
+      const end = Math.max(range.start + range.count, at + 2)
+      range.start = Math.min(range.start, at)
+      range.count = end - range.start
+    } else a.addUpdateRange(at, 2)
+    a.needsUpdate = true
+  }
+  return { meshes, detail, changed }
+}

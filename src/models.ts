@@ -10,6 +10,7 @@ const geos = [
   new T.ConeGeometry(0.6, 1, 7),
   new RoundedBoxGeometry(1, 1, 1, 1, 0.17),
   new T.DodecahedronGeometry(0.58),
+  new T.CircleGeometry(0.5, 12).rotateX(-Math.PI / 2),
 ]
 const material = new T.MeshStandardMaterial({
   roughness: 0.84,
@@ -76,6 +77,7 @@ export function mower(g: Game) {
       g.p.paint === 1 ? 0xffb61a : g.p.paint === 2 ? 0x48edff : machines[m][5],
     W = g.width
   const group = new T.Group(),
+    chassis = new T.Group(),
     motor = new Build(),
     wheels: T.Group[] = [],
     blades: T.Group[] = []
@@ -107,7 +109,7 @@ export function mower(g: Game) {
       )
     let s = spin.group()
     s.position.set(x, 0.11, -0.065)
-    group.add(s)
+    chassis.add(s)
     blades.push(s)
   }
   for (let side of [-1, 1]) {
@@ -159,7 +161,14 @@ export function mower(g: Game) {
   if (m < 5) {
     p(2, black, 0, 1.215, 1.65, 0.093, 0.71, 0.093, 0, 0, Math.PI / 2)
     p(4, paint, 0, 1.224, 1.65, 0.35, 0.097, 0.096)
-    p(4, 0x314550, 0, 0.398, 0.55, 0.55 + g.lv(6) * 0.027, 0.38, 0.44)
+    const bin = 0.55 + g.lv(6) * 0.027
+    p(4, 0x314550, 0, 0.398, 0.55, bin, 0.38, 0.44)
+    p(4, black, 0, 0.59, 0.55, bin - 0.06, 0.03, 0.28)
+    p(4, steel, 0, 0.533, 0.768, bin * 0.46, 0.037, 0.032)
+    for (const side of [-1, 1]) {
+      p(4, paint, (side * (bin - 0.055)) / 2, 0.583, 0.55, 0.055, 0.067, 0.32)
+      p(4, cream, side * 0.259, 0.779, -0.29, 0.048, 0.035, 0.079)
+    }
   } else if (cab) {
     p(4, paint, 0, 0.45, 0.29, 1.135, 0.46, 1.02)
     p(4, black, 0, 0.75, 0.315, 0.65, 0.2, 0.59)
@@ -211,11 +220,42 @@ export function mower(g: Game) {
   if (bot || g.lv(22)) p(1, 0x5eedff, 0, 0.99, 0.305, 0.255, 0.255, 0.255)
   if (g.lv(25)) p(4, steel, 0, 0.25, -0.6, W * 0.7, 0.18, 0.32)
   if (g.mastery >= 3) p(3, 0xffc522, 0, 0.99, z, 0.2, 0.3, 0.2)
+  const roller = new T.Group()
   if (m === 0) {
-    // Front roller
-    p(2, steel, 0, 0.185, -0.51, 0.148, 0.87, 0.148, 0, 0, Math.PI / 2)
-    for (let i = -2; i <= 2; i++)
-      p(2, dark, i * 0.16, 0.185, -0.51, 0.168, 0.046, 0.168, 0, 0, Math.PI / 2)
+    // Ribbed reel rolls independently of the spinning cutter.
+    const reel = new Build()
+    reel.put(2, dark, 0, 0, 0, 0.153, 0.87, 0.153, 0, 0, Math.PI / 2)
+    for (let i = 0; i < 5; i++) {
+      const angle = (2 * Math.PI * i) / 5
+      reel.put(
+        0,
+        steel,
+        0,
+        Math.sin(angle) * 0.074,
+        Math.cos(angle) * 0.074,
+        0.83,
+        0.035,
+        0.031,
+        -angle,
+      )
+    }
+    roller.add(reel.group())
+    roller.position.set(0, 0.21, -0.527)
+    chassis.add(roller)
+    for (const side of [-1, 1])
+      p(
+        2,
+        paint,
+        side * 0.431,
+        0.21,
+        -0.527,
+        0.185,
+        0.04,
+        0.185,
+        0,
+        0,
+        Math.PI / 2,
+      )
   }
   if (m === 1) p(4, cream, 0, 0.58, 0.47, 0.44, 0.17, 0.39)
   if (m === 2 || m === 8)
@@ -247,9 +287,77 @@ export function mower(g: Game) {
   }
   const fan = motor.group()
   fan.position.set(0, 0.89 * H, z)
-  group.add(b.group(), fan)
-  return { group, wheels, blades, fan, width: W }
+  // Show a rising layer of clippings inside the collector in place of a HUD label.
+  const fill = new T.Group()
+  if (m < 5 && !g.relax && !g.lv(21)) {
+    const pile = new Build()
+    const bin = 0.46 + g.lv(6) * 0.027
+    for (let i = 0; i < 7; i++)
+      pile.put(
+        5,
+        [0x9ed842, 0x63b13c, 0xb6dd42][i % 3],
+        ((i % 4) - 1.5) * bin * 0.245,
+        0.068,
+        i < 4 ? -0.05 : 0.05,
+        bin * 0.41,
+        0.14 + (i % 3) * 0.02,
+        0.174,
+        0,
+        i,
+      )
+    fill.add(pile.group())
+    fill.position.set(0, 0.605, 0.554)
+    chassis.add(fill)
+  }
+  chassis.add(b.group(), fan)
+  group.add(chassis)
+  return { group, chassis, wheels, blades, fan, fill, roller, width: W }
 }
+// The helper hovers directly over its own cut radius. All four rotors
+// share a draw, including on the industrial and energy machines.
+export function helperDrone() {
+  const body = new Build()
+  body.put(2, dark, 0, -0.11, 0, 0.53, 0.12, 0.53)
+  body.put(4, 0xffb630, 0, 0, 0, 0.41, 0.23, 0.54)
+  body.put(4, black, 0, 0.045, -0.24, 0.31, 0.12, 0.087)
+  body.put(4, 0x7bf8ff, 0, 0.076, -0.28, 0.17, 0.07, 0.032)
+  body.put(2, cream, 0, 0.13, 0, 0.157, 0.033, 0.157)
+  const hubs = new T.InstancedMesh(geos[0], material, 4)
+  const positions: T.Vector3[] = []
+  for (const x of [-1, 1])
+    for (const z of [-1, 1]) {
+      body.put(
+        0,
+        dark,
+        x * 0.19,
+        -0.024,
+        z * 0.19,
+        0.08,
+        0.06,
+        0.32,
+        0,
+        (x * z * Math.PI) / 4,
+      )
+      body.put(2, black, x * 0.28, 0.006, z * 0.28, 0.115, 0.092, 0.115)
+      hubs.setColorAt(positions.length, new T.Color(steel))
+      positions.push(new T.Vector3(x * 0.28, 0.075, z * 0.28))
+    }
+  const root = body.group(),
+    rotor = new T.Object3D()
+  root.add(hubs)
+  rotor.scale.set(0.36, 0.026, 0.049)
+  function pose(t: number) {
+    for (let i = 0; i < 4; i++) {
+      rotor.position.copy(positions[i])
+      rotor.rotation.y = i + (i === 0 || i === 3 ? 1 : -1) * t * 20
+      rotor.updateMatrix()
+      hubs.setMatrixAt(i, rotor.matrix)
+    }
+    hubs.instanceMatrix.needsUpdate = true
+  }
+  return { root, pose }
+}
+
 export function landscape(g: Game, f: Field) {
   let b = new Build(),
     p = b.put,
@@ -263,17 +371,21 @@ export function landscape(g: Game, f: Field) {
   if (g.season === 2 && w < 5) leaf = 0xf89535
   p(0, ground, 0, -0.126, 0, h * 2, 0.25, h * 2)
   function tree(x: number, z: number, r: number, pine = false, out = false) {
-    let t = out ? b : new Build(),
+    const t = out ? b : new Build(),
       q = t.put
-    q(2, brown, x, 1 * r, z, 0.4 * r, 2 * r, 0.43 * r)
+    const u = out ? x : 0,
+      v = out ? z : 0
+    if (out)
+      s.put(6, 0x133f26, x + 0.43 * r, -0.143, z - 0.38 * r, 3.25 * r, 1, 3 * r)
+    q(2, brown, u, 1 * r, v, 0.4 * r, 2 * r, 0.43 * r)
     if (pine)
       for (let k = 0; k < 3; k++)
         q(
           3,
           k === 2 ? 0xf0fbff : leaf,
-          x,
+          u,
           (1.56 + k * 0.75) * r,
-          z,
+          v,
           (2.7 - k * 0.49) * r,
           1.87 * r,
           (2.7 - k * 0.49) * r,
@@ -284,9 +396,9 @@ export function landscape(g: Game, f: Field) {
         q(
           1,
           new T.Color(leaf).multiplyScalar(0.68 + i * 0.112).getHex(),
-          x + Math.sin(a) * 0.655 * r,
+          u + Math.sin(a) * 0.655 * r,
           (1.59 + i * 0.225) * r,
-          z + Math.cos(a) * 0.62 * r,
+          v + Math.cos(a) * 0.62 * r,
           1.79 * r,
           1.64 * r,
           1.7 * r,
@@ -298,6 +410,7 @@ export function landscape(g: Game, f: Field) {
       p(2, 0xe8ac6a, x, 0.46 * r, z, r * 0.65, 0.018, r * 0.65)
       p(2, 0xbe8549, x, 0.478 * r, z, r * 0.39, 0.01, r * 0.39)
       let group = t.group()
+      group.position.set(x, 0, z)
       group.userData = { x, z, r }
       trees.push(group)
     }
@@ -422,6 +535,7 @@ export function landscape(g: Game, f: Field) {
           if (R() < 0.52) {
             let X = x + (k ? side * 0.92 : 0),
               Z = z + (k ? 0 : side * 0.86)
+            s.put(6, 0x164328, X + 0.18, -0.142, Z - 0.15, 1.68, 1, 1.48)
             p(1, leaf, X, 0.333, Z, 1.46, 0.96, 1.38)
             for (let a = 0; a < 5; a++)
               p(
@@ -443,10 +557,35 @@ export function landscape(g: Game, f: Field) {
     for (let i = -h - 6; i < h + 6; i += 3)
       tree(i, -h - 4 - R() * 4, 1 + R(), w === 9, true)
     for (let i = -h - 4; i < h + 4; i++) {
-      p(4, i % 2 ? 0xecc693 : 0xf2d1a3, i, -0.053, h + 2.6, 0.955, 0.17, 1.14)
+      const shift = Math.sin(i * 23 + f.seed)
+      p(
+        4,
+        i % 2 ? 0xecc693 : 0xf2d1a3,
+        i,
+        -0.053,
+        h + 2.6 + 0.039 * shift,
+        0.955,
+        0.17,
+        1.14,
+        0,
+        shift * 0.04,
+      )
+      s.put(
+        4,
+        0x624223,
+        i + 0.043,
+        -0.089,
+        h + 2.55 + 0.039 * shift,
+        0.974,
+        0.11,
+        1.16,
+        0,
+        shift * 0.04,
+      )
       for (let j = 0; j < 3; j++) {
         const x = i + R(),
           z = h + 3.6 + R() * 6
+        s.put(6, 0x164328, x + 0.15, -0.142, z - 0.14, 1.71, 1, 1.52)
         p(1, j % 2 ? leaf : 0x42874a, x, 0.04, z, 1.56, 0.93, 1.42)
         p(5, j % 2 ? 0xff8673 : cream, x, 0.51, z, 0.18, 0.19, 0.18)
       }

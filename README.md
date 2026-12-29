@@ -4,22 +4,25 @@
 
 A mobile-first grass cutting game built in TypeScript, Three.js and Web Audio. Play in a WebGL 2 browser. All game code, fonts, equipment models, vegetation and sound effects run locally.
 
-<img src="docs/garden.png" alt="Opening garden" width="260"> <img src="docs/trail.png" alt="First mowing pass" width="260">
+<img src="docs/garden.png" alt="Opening garden" width="225"> <img src="docs/trail.png" alt="Turning through the flower patch" width="225"> <img src="docs/focus.png" alt="Mowing with the counters hidden" width="225">
 
 ## On your phone
 
 - **Home screen** — Open the [web game](https://cripcrop.vercel.app/) and tap **Pause → Install game**. Use the install prompt when offered, or Chrome's **⋮ → Add to Home screen → Install** or **Create shortcut**. On iPhone, use Safari's **Share → Add to Home Screen**. Load once online to cache the game.
 - **Android APK** — Download from the same menu and open the APK on Android 8 or later with a current WebGL 2 WebView. The app includes the game for offline play from first launch. See [Android builds](android/README.md) for requirements, checksums and signing.
 - **Save transfer** — The app and browser keep separate saves. Use **Pause → Settings → Export save** in the old copy and **Import save** in the new one.
-- **Fullscreen** — Tap the expand icon beside Pause, use the Pause menu or press **F** in a browser that supports fullscreen. Installed web apps can launch directly in fullscreen. The Android app remembers your choice.
+- **Fullscreen** — While stopped, tap the expand icon beside Pause, use the Pause menu or press **F** in a browser that supports fullscreen. Installed web apps can launch directly in fullscreen. The Android app remembers your choice.
 
 ## Play
 
-Drag anywhere on the field, or hold WASD or the arrow keys. Short drags give fine control. The joystick follows long swipes so a small movement back turns the mower around. A green ring marks straight passes. Adjust **Straight-line assist** and sensitivity in Settings. Release to empty the hopper.
+Drag anywhere to steer, including over a shortcut. The mower cuts automatically. Use short drags for precision and lift your finger to empty the hopper. On a keyboard, hold WASD or the arrow keys.
 
-Tap the contract bar for a field map showing cut grass, obstacles and your heading. The money button opens Garden Club. Use Upgrade for tuning, the map button for travel or Pause for modes and settings.
+- **While mowing** — The green joystick ring marks a straight pass. The arc around the coin shows your streak. Fresh clippings fill the collector on push mowers.
+- **Field map** — Tap the progress meter for uncut grass, goals, finds and the hopper count. During a trial the meter tracks its objective or limit. Find trials and other ways to play under **Pause → Game modes**.
+- **Upgrades** — Stop and tap the gold chevrons. Travel and Garage are in Pause and the field map. Tap the balance for Garden Club, including your crews, workshop and collection.
+- **Quiet play** — Choose **Pause → Settings → Hide meters while mowing** for a clear view during a pass. The counters return when you stop. Challenge limits stay visible. Relax mode hides both counters and removes earnings and objectives.
 
-The first garden opens immediately. Four jobs unlock Bramble House. Later clients ask for specialty work. Normal jobs finish at 95% with their secondary goal or 99.9% without it. Full coverage adds half the fee. Tap **Next job** after collecting payment to record progress on the regional route.
+The first garden opens immediately. Four jobs unlock Bramble House. Normal jobs pay automatically at 95% with their secondary goal or 99.9% without it. A check appears on the meter. Keep mowing for a star and a 50% bonus at 100%, or release and tap **Next** to advance. Tap the check to review a completed job.
 
 Complete the 140-job route to open another branch or keep mowing generated jobs. Branch expansion retains equipment, upgrades, money, workers, paint, finds and records. It resets active fields and the regional route.
 
@@ -55,7 +58,9 @@ A versioned localStorage save holds packed grass directions, seeds, stats, setti
 
 - src/data.ts holds progression, upgrade values, vegetation and the regional route.
 - src/game.ts and src/field.ts handle deterministic field generation, spatial queries, steering, goals and earnings.
-- src/render.ts and src/models.ts own GPU resources, procedural assets, grass shaders and effects.
+- src/render.ts and src/models.ts manage the scene, lighting, mower and garden props.
+- src/turf.ts, src/effects.ts and src/nature.ts draw the instanced grass, clippings, tracks and ambient details. Camera and suspension smoothing live in src/motion.ts.
+- src/hud.ts and src/play.css manage the on-field controls, progress meter and optional focus setting.
 - src/controls.ts handles the thumbstick and keyboard. src/overview.ts draws the field map and src/phone.ts manages fullscreen and installation.
 - src/main.ts, src/ui.ts, src/save.ts, src/sound.ts and src/music.ts handle the browser, input, menus, persistence and audio.
 - cache.mjs generates the app icons and offline asset list.

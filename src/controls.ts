@@ -59,16 +59,22 @@ export function controls(
   const pad = new Thumbstick()
   const keys = new Set<string>()
   let id = -1
+  let pending: { id: number; x: number; y: number } | undefined
   const thumb = stick.firstElementChild as HTMLElement
+  function driving() {
+    document.body.classList.toggle('driving', id !== -1 || keys.size > 0)
+  }
   function release() {
     const previous = id
     id = -1
     pad.start(0, 0)
     if (previous !== -1 && canvas.hasPointerCapture(previous))
       canvas.releasePointerCapture(previous)
-    stick.classList.remove('held', 'aligned')
+    stick.classList.remove('held', 'aligned', 'near')
+    driving()
   }
   function reset() {
+    pending = undefined
     keys.clear()
     release()
   }
@@ -76,29 +82,58 @@ export function controls(
     stick.style.transform =
       'translate3d(' + pad.baseX + 'px,' + pad.baseY + 'px,0)'
     thumb.style.transform =
-      'translate3d(' + pad.x * 37 + 'px,' + pad.z * 37 + 'px,0)'
+      'translate3d(' + pad.x * 30 + 'px,' + pad.z * 30 + 'px,0)'
     stick.classList.toggle('aligned', !!pad.axis)
+    stick.classList.toggle(
+      'near',
+      Math.hypot(pad.baseX - innerWidth / 2, pad.baseY - innerHeight / 2) < 98,
+    )
+  }
+  function begin(pointer: number, x: number, y: number) {
+    canvas.setPointerCapture(pointer)
+    id = pointer
+    pad.start(x, y)
+    stick.classList.add('held')
+    driving()
+    paint()
+  }
+  // A tap still activates its button. A swipe started on a shortcut or
+  // the onboarding hint transfers to the field and keeps its original anchor.
+  const hud = document.getElementById('hud')!
+  hud.onpointerdown = (e) => {
+    if (id !== -1 || pending || paused() || e.button !== 0) return
+    pending = { id: e.pointerId, x: e.clientX, y: e.clientY }
   }
   canvas.onpointerdown = (e) => {
-    if (id !== -1 || paused() || e.button !== 0) return
-    canvas.setPointerCapture(e.pointerId)
-    id = e.pointerId
-    pad.start(e.clientX, e.clientY)
-    stick.classList.add('held')
-    paint()
+    if (id !== -1 || pending || paused() || e.button !== 0) return
+    begin(e.pointerId, e.clientX, e.clientY)
   }
-  canvas.onpointermove = (e) => {
-    if (e.pointerId !== id) return
-    pad.move(e.clientX, e.clientY, p.settings.sensitivity, p.settings.assist)
-    if (pad.x || pad.z) p.tutorial = false
-    paint()
-  }
-  canvas.onpointercancel =
-    canvas.onpointerup =
-    canvas.onlostpointercapture =
-      (e) => {
-        if (e.pointerId === id) release()
+  window.addEventListener(
+    'pointermove',
+    (e) => {
+      if (pending?.id === e.pointerId) {
+        if (Math.hypot(e.clientX - pending.x, e.clientY - pending.y) < 9) return
+        if (!e.buttons || paused()) {
+          pending = undefined
+          return
+        }
+        begin(e.pointerId, pending.x, pending.y)
+        pending = undefined
       }
+      if (e.pointerId !== id) return
+      pad.move(e.clientX, e.clientY, p.settings.sensitivity, p.settings.assist)
+      if (pad.x || pad.z) p.tutorial = false
+      paint()
+    },
+    { passive: true },
+  )
+  function end(e: PointerEvent) {
+    if (pending?.id === e.pointerId) pending = undefined
+    if (e.pointerId === id) release()
+  }
+  window.addEventListener('pointercancel', end)
+  window.addEventListener('pointerup', end)
+  canvas.onlostpointercapture = end
   canvas.oncontextmenu = (e) => e.preventDefault()
   const movement = [
     'w',
@@ -119,9 +154,12 @@ export function controls(
     e.preventDefault()
     unlock()
     keys.add(key)
+    driving()
     p.tutorial = false
   })
-  window.addEventListener('keyup', (e) => keys.delete(e.key.toLowerCase()))
+  window.addEventListener('keyup', (e) => {
+    if (keys.delete(e.key.toLowerCase())) driving()
+  })
   const held = (a: string, b: string) => +(keys.has(a) || keys.has(b))
   return {
     reset,

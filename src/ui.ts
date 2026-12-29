@@ -14,7 +14,6 @@ import {
   counts,
   first,
   route,
-  base,
   crew,
   effects,
   machines,
@@ -22,40 +21,13 @@ import {
   parts,
   plants,
   rules,
-  seasons,
   treasures,
   trials,
-  weather,
   worlds,
 } from './data.ts'
 import { costCrew, defaults, Game, rate } from './game.ts'
 import { decode, encode, replace } from './save.ts'
-export const el = (id: string) => document.getElementById(id)!
-const icon = (path: string) =>
-  '<svg viewBox="0 0 24 24"><path d="' + path + '"/></svg>'
-const icons = {
-  expand: 'M3 9V4h6M15 4h6v5M3 15v5h6M15 20h6v-5',
-  shrink: 'M9 3v6H3M15 3v6h6M9 21v-6H3M15 21v-6h6',
-  phone:
-    'M7 3h10q2 0 2 2v14q0 2-2 2H7q-2 0-2-2V5q0-2 2-2M12 6v8m-3-3 3 3 3-3M11 18h2',
-  play: 'M6 4v16l13-8z',
-  gear: 'M4 6h4m4 0h8M4 18h8m4 0h4M8 3v6m8 6v6M4 12h12m4 0h0M16 9v6',
-  pause: 'M8 5v14M16 5v14',
-  map: 'M2 5l7-3 6 3 7-3v17l-7 3-6-3-7 3zM9 2v17M15 5v17',
-  garage: 'M2 21V9l10-7 10 7v12H2M6 21V10h12v11M6 14h12M6 18h12',
-  up: 'M4 18l8-7 8 7M4 11l8-7 8 7',
-  x: 'M6 6l12 12M18 6L6 18',
-}
-const fmt = (n: number) =>
-  n >= 1e12
-    ? n.toExponential(2)
-    : n >= 10000
-      ? Intl.NumberFormat('en', {
-          notation: 'compact',
-          maximumFractionDigits: 1,
-        }).format(n)
-      : Math.floor(n).toLocaleString('en')
-const coin = (n: number) => '<i class="coin">$</i>' + fmt(n)
+import { el, icon, icons, fmt, playDisplay } from './hud.ts'
 const button = (text: string, id: string, css = '', disabled = false) =>
   '<button class="' +
   css +
@@ -81,13 +53,15 @@ const labels = {
   garage: 'Garage',
   up: 'Upgrades',
   shop: 'Workshop',
-  business: 'Garden Club',
-  contracts: 'Contracts',
+  play: 'Game modes',
+  club: 'Garden Club',
+  business: 'Crews',
+  contracts: 'Field map',
   book: 'Field book',
   stats: 'Statistics',
-  awards: 'Achievements',
+  awards: 'Awards',
   settings: 'Settings',
-  finish: 'Lawn complete',
+  finish: 'Job complete',
   challenges: 'Challenges',
   prestige: 'Expansion',
   reset: 'Reset save?',
@@ -115,8 +89,7 @@ export function ui(
     tab = 0,
     timer = 0,
     dirty = false
-  for (let i of ['pause', 'map', 'garage', 'up'])
-    el(i).innerHTML = icon(icons[i]) + (i === 'up' ? 'Upgrade' : '')
+  const hud = playDisplay(g, ping)
   function display() {
     const control = el('expand')
     control.hidden = !!lockedFull()
@@ -173,55 +146,6 @@ export function ui(
     clearTimeout(timer)
     timer = window.setTimeout(() => (el('toast').textContent = ''), 1900)
   }
-  g.message = (str) => {
-    toast(str)
-    ping(720)
-  }
-  let lastCoin = -Infinity
-  g.paid = () => {
-    if (
-      !s.particles ||
-      !s.motion ||
-      g.relax ||
-      p.time - lastCoin < 1.6 ||
-      matchMedia('(prefers-reduced-motion: reduce)').matches
-    )
-      return
-    lastCoin = p.time
-    const money = el('money')
-    const end = money.getBoundingClientRect()
-    const coin = document.createElement('i')
-    coin.className = 'coin reward'
-    coin.textContent = '$'
-    el('hud').append(coin)
-    const dx = end.left + 22 - innerWidth / 2,
-      dy = end.top + 22 - innerHeight / 2
-    const flight = coin.animate(
-      [
-        { transform: 'translate(0,-25px) scale(.3)', opacity: 0 },
-        {
-          transform: 'translate(' + dx * 0.46 + 'px,-92px) scale(.84)',
-          opacity: 1,
-          offset: 0.31,
-        },
-        {
-          transform: 'translate(' + dx + 'px,' + dy + 'px) scale(.6)',
-          opacity: 0.74,
-        },
-      ],
-      { duration: 530, easing: 'ease-in' },
-    )
-    flight.onfinish = () => {
-      coin.remove()
-      money.animate([{ scale: 1 }, { scale: 1.08 }, { scale: 1 }], {
-        duration: 210,
-      })
-    }
-  }
-  g.finish = () => {
-    ping(1050)
-    open('finish')
-  }
   const price = (n: number, id: string) =>
     button('$' + fmt(n), id, p.cash >= n ? 'go' : '', p.cash < n)
   function purchase(n: number, fn: () => void) {
@@ -235,12 +159,7 @@ export function ui(
   const win = () =>
     button(g.career ? 'Next contract' : 'Another round', 'next', 'go')
   const jobs = tasks
-  const modesRow = () =>
-    grid(
-      modes
-        .map((m, i) => button(m, 'mode:' + i, p.mode === i ? 'active' : ''))
-        .join('') + button('How to play', 'guide'),
-    )
+  const tiles = (s: string) => '<div class="tiles">' + s + '</div>'
   const range = (key: string, a: number, b: number) =>
     row(
       key === 'zoom' ? 'Zoom' : key === 'density' ? 'Density' : 'Sensitivity',
@@ -251,18 +170,22 @@ export function ui(
         a +
         '" max="' +
         b +
-        '" step=".05" value="' +
+        '" step=".01" value="' +
         s[key] +
         '" data-key="' +
         key +
         '">',
     )
   const toggle = (k: string, name: string) =>
-    row(
-      name,
-      '',
-      button(s[k] ? 'On' : 'Off', 'toggle:' + k, s[k] ? 'active' : ''),
-    )
+    '<button class="setting" data-action="toggle:' +
+    k +
+    '" aria-pressed="' +
+    s[k] +
+    '">' +
+    name +
+    '<span aria-hidden="true">' +
+    (s[k] ? 'On' : 'Off') +
+    '</span></button>'
   function contents() {
     const r = g.r,
       m = g.m,
@@ -272,82 +195,110 @@ export function ui(
         return installPanel()
       case 'home':
         return (
-          '<div class="app-card"><img src="./192.png" alt=""><div>' +
-          worlds[g.field.world][0] +
-          '<small>' +
-          modes[p.mode] +
-          ' · ' +
-          weather[g.sky] +
-          ' · ' +
-          seasons[g.season] +
-          '</small></div></div>' +
-          '<div class="resume">' +
+          '<div class="pause-sheet"><div><div class="resume">' +
           button(icon(icons.play) + 'Resume', 'close', 'go') +
           button(icon(icons.gear) + 'Settings', 'settings') +
           '</div>' +
-          phoneTools() +
-          '<h3>Play modes</h3>' +
-          modesRow() +
-          '<h3>Garden Club</h3>' +
-          menu(
-            'worlds',
+          button(
+            icon(icons.map) +
+              '<span>' +
+              worlds[g.field.world][0] +
+              '<small>' +
+              modes[p.mode] +
+              (g.relax ? '' : ' · ' + g.objective) +
+              '</small></span>›',
             'contracts',
-            'garage',
-            'up',
-            'shop',
-            'business',
-            'awards',
-            'book',
-            'stats',
-            'prestige',
+            'location',
           ) +
-          button('Return to spawn', 'recover')
+          tiles(
+            button(icon(icons.map) + labels.worlds, 'worlds') +
+              button(icon(icons.garage) + labels.garage, 'garage') +
+              button(icon(icons.up) + labels.up, 'up'),
+          ) +
+          (p.mode === 4 ? button('Repair garden', 'restore') : '') +
+          '</div><div>' +
+          '<div class="grid quick">' +
+          button(icon(icons.modes) + labels.play, 'play') +
+          button(icon(icons.leaf) + labels.club, 'club') +
+          '</div>' +
+          phoneTools() +
+          '<div class="grid utility">' +
+          button('Help', 'guide') +
+          button('Recover mower', 'recover') +
+          '</div></div></div>'
         )
+      case 'play':
+        return grid(
+          modes
+            .map((m, i) => button(m, 'mode:' + i, p.mode === i ? 'active' : ''))
+            .join('') + button('Help', 'guide'),
+        )
+      case 'club':
+        return menu('business', 'shop', 'prestige', 'book', 'stats', 'awards')
       case 'guide':
         return (
-          '<p>Drag anywhere or hold WASD or the arrows. Use short drags for precision. The joystick follows long swipes. A green ring helps you line up straight passes. Turn this off in Settings. Tap the progress bar to see the field. Release to empty your hopper. You earn 80% immediately and the rest on unloading.</p><p>Follow fresh grass to build a combo. Keep heading straight for 6 m for a tip. Slow down in daisies, sprint on straw and upgrade strength to push through brambles. Look for glowing gold.</p><p>Finish at 95% or earn half the fee again for a perfect cut. The route starts with four jobs. Later regions add specialty contracts. A perfect cut also satisfies any career objective. Changing modes keeps your lawn.</p>' +
+          row(
+            'Steer',
+            'Drag anywhere or press WASD or the arrows. Short drags let you mow slowly. The green ring helps you hold a straight line.',
+          ) +
+          row(
+            'Earn',
+            'Mow fresh grass to grow the gold ring and boost earnings. Stop to sell the grass in your hopper.',
+          ) +
+          row(
+            'Finish',
+            'Tap the meter for a map and goals. Finish at 95% with the job goal, or mow it all for a 50% bonus. Tap Next when ready.',
+          ) +
           menu('contracts', 'up')
         )
-      case 'contracts':
+      case 'contracts': {
+        const job = g.career
+          ? 'Job ' + (p.jobs + 1) + ' · ' + jobs[g.job]
+          : p.mode === 3
+            ? trials[p.trial]
+            : modes[p.mode]
+        const hint = g.failed
+          ? p.trial === 0
+            ? 'Time ran out'
+            : p.trial === 2
+              ? 'Distance limit reached'
+              : 'Daisies cut'
+          : p.mode === 3
+            ? rules[p.trial]
+            : g.job
+              ? [
+                  '',
+                  'Find caches in tall grass.',
+                  'Mow 6 m without turning.',
+                  'Keep mowing fresh grass.',
+                  'Look for yellow blades.',
+                  'Cut any non-lawn plants.',
+                  'Pair horizontal and vertical 6 m passes.',
+                  'Cut above 74% of top speed.',
+                  'Follow the blue-green reeds.',
+                  'Find five different keepsakes.',
+                  'Chain fresh cuts.',
+                  'Make straight passes and find caches.',
+                ][g.job]
+              : ''
         return (
           '<div class="field-card"><canvas id="overview" aria-label="Top-down coverage map"></canvas><div>' +
           worlds[g.field.world][0] +
           '<small>' +
+          job +
+          '</small><p>' +
           Math.floor(g.progress * 100) +
-          '% mowed</small><p>Dark green shows uncut grass. The red arrow marks your mower.</p></div></div>' +
-          row(
-            worlds[w][0],
-            modes[p.mode] +
-              ' · ' +
-              (g.career
-                ? 'Job ' + (p.jobs + 1) + ' · ' + jobs[g.job]
-                : p.mode === 3
-                  ? rules[p.trial]
-                  : 'Free route'),
-          ) +
-          (g.career && g.job
-            ? '<p>' +
-              [
-                '',
-                'Find caches in tall grass.',
-                'Mow 6 m without turning.',
-                'Keep mowing fresh grass.',
-                'Look for yellow blades.',
-                'Cut any non-lawn plants.',
-                'Pair horizontal and vertical 6 m passes.',
-                'Cut above 74% of top speed.',
-                'Follow the blue-green reeds.',
-                'Find five different keepsakes.',
-                'Chain fresh cuts.',
-                'Make straight passes and find caches.',
-              ][g.job] +
-              ' A 99.9% cut also qualifies.</p>'
-            : '') +
+          '% mowed</p>' +
+          '<div class="legend">Uncut grass</div></div></div>' +
           (g.relax || g.endless
-            ? '<p>Explore at your own pace.</p>'
+            ? button('Resume', 'close', 'go')
             : row(
                 g.objective,
-                'Fee $' + fmt(g.payout) + ' · Perfect +50%',
+                r.done
+                  ? r.perfect
+                    ? 'Bonus paid'
+                    : 'Mow 100% for +50%'
+                  : hint || 'Fee $' + fmt(g.payout) + ' · Perfect +50%',
                 r.done
                   ? win()
                   : button(
@@ -357,10 +308,31 @@ export function ui(
                     ),
               )) +
           (p.mode === 4 ? button('Repair garden', 'restore', 'go') : '') +
-          button('Return to career', 'mode:0') +
-          '<h3>Career route · ' +
+          (g.relax
+            ? ''
+            : '<div class="tally">' +
+              '<span>Hopper<b>' +
+              r.bag +
+              ' / ' +
+              g.capacity +
+              '</b></span>' +
+              '<span>Streak<b>' +
+              r.combo +
+              ' · +' +
+              Math.min(60, Math.floor(r.combo / 18)) +
+              '%</b></span>' +
+              '<span>Finds<b>' +
+              r.found +
+              '</b></span></div>') +
+          (g.career ? '' : button('Return to career', 'mode:0')) +
+          tiles(
+            button('Travel', 'worlds') +
+              button('Garage', 'garage') +
+              button('Upgrades', 'up'),
+          ) +
+          '<details><summary>Career route · ' +
           p.jobs +
-          ' signed off</h3>' +
+          ' complete</summary>' +
           worlds
             .map((a, i) =>
               row(
@@ -377,11 +349,13 @@ export function ui(
                   .join(' · '),
               ),
             )
-            .join('')
+            .join('') +
+          '</details>'
         )
+      }
       case 'worlds':
         return (
-          '<p>Take on the next career contract to unlock more regions. Revisit a region to take on extra lawns.</p>' +
+          '<p>Complete career jobs to unlock regions.</p>' +
           worlds
             .map(([name, , , , ts], i) =>
               row(
@@ -401,9 +375,9 @@ export function ui(
         )
       case 'challenges':
         return (
-          '<p>Choose a trial in ' +
+          '<p>' +
           worlds[w][0] +
-          '. The featured trial changes daily.</p>' +
+          ' · ★ Daily trial</p>' +
           trials
             .map((name, i) =>
               row(
@@ -426,18 +400,13 @@ export function ui(
       case 'finish':
         return (
           row(
-            'Payment received',
-            '$' +
-              fmt(g.payout) +
-              ' · ' +
-              Math.floor(r.sec) +
-              ' seconds · ' +
-              r.found +
-              ' finds',
+            worlds[g.field.world][0],
+            Math.floor(g.progress * 100) + '% mowed · ' + r.found + ' finds',
+            r.perfect ? 'Perfect +50%' : 'Paid',
           ) +
           win() +
-          button('Keep mowing · perfect cut +50%', 'close') +
-          menu('garage', p.mode === 4 ? 'restore' : 'up')
+          (r.perfect ? '' : button('Keep mowing for +50%', 'close')) +
+          menu('contracts', p.mode === 4 ? 'restore' : 'up')
         )
       case 'garage':
         return (
@@ -683,6 +652,7 @@ export function ui(
           phoneTools() +
           '<h3>Controls</h3>' +
           toggle('assist', 'Straight-line assist') +
+          toggle('focus', 'Hide meters while mowing') +
           range('zoom', 0.75, 1.55) +
           range('sensitivity', 0.55, 1.8) +
           row(
@@ -740,6 +710,7 @@ export function ui(
     if (!active || !id) stop()
     if (!active && id) g.save()
     active = id
+    overlay.classList.toggle('home', id === 'home')
     overlay.hidden = !id
     el('hud').inert = !!id
     if (!id) {
@@ -749,7 +720,9 @@ export function ui(
     }
     const y = keep ? main.scrollTop : 0
     header.innerHTML =
-      (id === 'home' ? '' : button('‹', 'home')) +
+      (id === 'home'
+        ? ''
+        : '<button data-action="home" aria-label="Pause menu">‹</button>') +
       labels[id] +
       '<small>$' +
       fmt(p.cash) +
@@ -761,6 +734,12 @@ export function ui(
     main.innerHTML = contents()
     if (active === 'contracts') overview(el('overview') as HTMLCanvasElement, g)
     main.scrollTop = y
+  }
+  main.oninput = (e) => {
+    const slider = e.target as HTMLInputElement
+    if (slider.type !== 'range') return
+    const readout = slider.closest('.row')?.querySelector('small')
+    if (readout) readout.textContent = Math.round(+slider.value * 100) + '%'
   }
   main.onchange = (e) => {
     const t = e.target as HTMLInputElement,
@@ -778,7 +757,8 @@ export function ui(
     if (!action) return
     const [id, a] = action.split(':'),
       i = Number(a)
-    ping(415)
+    if (!['equip', 'buy', 'skip'].includes(id)) ping(415)
+    // A failed trial is explained on the map. Retry is also one tap from the field.
     if (id === 'contracts' && g.r.done && target.closest('#goal'))
       return open('finish')
     if (labels[id]) return open(id)
@@ -786,6 +766,7 @@ export function ui(
     switch (id) {
       case 'skip':
         p.tutorial = false
+        hud()
         g.save()
         return
       case 'close':
@@ -927,58 +908,6 @@ export function ui(
     if (dirty) g.save()
     open(active, true)
   })
-  function hud() {
-    document.body.classList.toggle('left', s.left)
-    document.body.classList.toggle('relax', g.relax)
-    let r = g.r
-    if (el('money').dataset.n !== fmt(p.cash)) {
-      el('money').innerHTML = coin(p.cash)
-      el('money').dataset.n = fmt(p.cash)
-    }
-    document.body.classList.toggle('still', !s.motion)
-    el('region').textContent = worlds[g.field.world][0]
-    el('label').textContent = g.objective
-    el('goal').classList.toggle('paid', g.r.done)
-    el('goal').classList.toggle('failed', g.failed)
-    el('goal').classList.toggle('endless', g.endless)
-    el('percent').textContent = g.endless
-      ? ''
-      : Math.floor(g.progress * 100) + '%'
-    el('goal').querySelector('i')!.style.width = g.progress * 100 + '%'
-    el('tutorial').hidden = !p.tutorial || g.relax
-    el('bonus').textContent = [
-      r.combo >= 50
-        ? r.combo + ' streak · +' + Math.min(60, Math.floor(r.combo / 18)) + '%'
-        : '',
-      g.turbo > 0 ? 'Turbo' : '',
-      r.bag > g.capacity * 0.6
-        ? 'Bag ' + Math.floor((100 * r.bag) / g.capacity) + '%'
-        : '',
-    ]
-      .filter(Boolean)
-      .join(' · ')
-    el('up').classList.toggle(
-      'ready',
-      base.some((_, i) => i < 10 && g.lv(i) < g.cap(i) && g.price(i) <= p.cash),
-    )
-    el('guide').hidden = true
-    if (s.hint && g.progress > 0.78 && g.field.left && !g.endless && !g.relax) {
-      let nearest = Infinity,
-        theta = 0
-      for (const c of g.field.cells)
-        if (c && !g.field.cut[c.i]) {
-          let d = (c.x - r.x) ** 2 + (c.z - r.z) ** 2
-          if (d < nearest) {
-            nearest = d
-            theta = Math.atan2(c.z - r.z, c.x - r.x)
-          }
-        }
-      let e = el('guide')
-      e.hidden = false
-      e.style.transform =
-        'translate(-50%,-50%) rotate(' + theta + 'rad) translateX(76px)'
-    }
-  }
   bindDisplay(display)
   return { hud, toast, open, back, fullscreen, paused: () => !!active }
 }

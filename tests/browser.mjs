@@ -49,7 +49,7 @@ try {
           id +
           '"]',
       )
-      if (!el) throw Error(id)
+      if (!el || !el.getClientRects().length) throw Error(id)
       el.click()
     }, a)
   const shot = (name) =>
@@ -88,29 +88,21 @@ try {
   console.log('offline OK')
   await ctx.setOffline(false)
   await click('home')
-  for (let screen of [
-    'guide',
-    'garage',
-    'up',
-    'shop',
-    'contracts',
-    'settings',
-    'worlds',
-    'stats',
-    'business',
-    'book',
-    'prestige',
-    'awards',
-    'mode:2',
-    'mode:3',
+  for (const [parent, screens] of [
+    ['', ['guide', 'garage', 'up', 'contracts', 'settings', 'worlds']],
+    ['club', ['shop', 'stats', 'business', 'book', 'prestige', 'awards']],
+    ['play', ['mode:2', 'mode:3']],
   ]) {
-    await click(screen)
-    assert(
-      await page.evaluate(
-        () => document.querySelector('main').innerText.length > 10,
-      ),
-    )
-    await click('home')
+    for (const screen of screens) {
+      if (parent) await click(parent)
+      await click(screen)
+      assert(
+        await page.evaluate(
+          () => document.querySelector('main').innerText.length > 10,
+        ),
+      )
+      await click('home')
+    }
   }
   console.log('menus OK')
   await click('close')

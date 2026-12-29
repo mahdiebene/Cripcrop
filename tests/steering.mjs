@@ -29,9 +29,11 @@ assert(pad.x > 0.3)
 
 const previous = defaults()
 delete previous.settings.assist
+delete previous.settings.focus
 previous.cash = 391
 const restored = decode(encode(previous))
 assert(restored.settings.assist && restored.cash === 391)
+assert.equal(restored.settings.focus, false)
 const drive = (fps) => {
   const g = new Game()
   for (let i = 0; i < fps * 2; i++) g.advance(1 / fps, 0, -1)

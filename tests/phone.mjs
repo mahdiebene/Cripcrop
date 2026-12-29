@@ -38,6 +38,17 @@ const tap = (id) =>
     )
     .first()
     .tap()
+const checkPause = async () => {
+  const stats = await page.evaluate(() => {
+    const main = document.querySelector('main')
+    return [
+      main.scrollHeight - main.clientHeight,
+      main.scrollWidth - main.clientWidth,
+    ]
+  })
+  assert.deepEqual(stats, [0, 0])
+  assert(await page.locator('#hud').isHidden())
+}
 page.setDefaultTimeout(90000)
 try {
   await page.goto(process.env.PREVIEW || 'http://127.0.0.1:4173/')
@@ -77,7 +88,15 @@ try {
   await page.waitForSelector('#overview')
   await take('map')
   await tap('home')
+  await checkPause()
   await take('pause')
+  await tap('play')
+  assert.equal(await page.locator('main [data-action^="mode:"]').count(), 5)
+  await tap('home')
+  await tap('club')
+  await tap('book')
+  assert.equal(await page.locator('main .row').count(), 9)
+  await tap('home')
   await tap('install')
   await take('install')
   const d = page.waitForEvent('download')
@@ -104,7 +123,34 @@ try {
   console.log('deferred install prompt stub OK')
   await tap('home')
   await tap('settings')
+  await take('settings')
+  const zoom = page.locator('input[data-key="zoom"]')
+  const track = await zoom.boundingBox()
+  const trackY = track.y + track.height * 0.5
+  await gesture('touchStart', track.x + track.width * 0.53, trackY)
+  await gesture('touchMove', track.x + track.width * 0.76, trackY)
+  const change = await zoom.evaluate((slider) => [
+    +slider.value,
+    slider.closest('.row').querySelector('small').textContent,
+  ])
+  assert(change[0] > 1.25)
+  assert.equal(change[1], Math.round(change[0] * 100) + '%')
+  await gesture('touchEnd')
+  assert.equal(
+    await page.evaluate(
+      () =>
+        JSON.parse(JSON.parse(localStorage['cripcrop:v1']).data).settings.zoom,
+    ),
+    change[0],
+  )
+  console.log('Zoom preview and storage passed')
   await tap('toggle:assist')
+  assert.equal(
+    await page
+      .getByRole('button', { name: 'Straight-line assist' })
+      .getAttribute('aria-pressed'),
+    'false',
+  )
   assert.equal(
     await page.evaluate(
       () =>
@@ -116,7 +162,9 @@ try {
   console.log('assist toggle persisted')
   await page.setViewportSize({ width: 800, height: 360 })
   await tap('home')
+  await checkPause()
   await take('wide')
+  console.log('Pause, modes and club accessible in compact layout')
   assert.deepEqual(errors, [])
 } finally {
   await ctx.close()

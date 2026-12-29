@@ -48,8 +48,9 @@ export function decode(str: string): State {
       )
         throw Error('Invalid save')
   }
-  // Existing v1 saves predate straight-line assist.
+  // Older v1 saves predate these optional controls.
   p.settings.assist ??= d.settings.assist
+  p.settings.focus ??= d.settings.focus
   valid(p, d)
   valid(p.settings, d.settings)
   if (

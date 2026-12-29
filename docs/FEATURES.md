@@ -1,7 +1,10 @@
 # Feature checklist
 
+- [x] Compact progress meter, optional hidden counters, shortcuts that fade while driving and payouts that let the player keep mowing.
+- [x] Drag from shortcuts, smooth camera lead based on actual movement, separate wheel and chassis animation, moving reel and rising hopper contents.
+- [x] Wind-blown flowers, grass that unfolds as it regrows, fading curved tracks, pooled leaf clippings, pond ripples and a hovering helper drone.
 - [x] One-thumb joystick that follows long swipes, optional straight-line assist, keyboard steering, acceleration, pivoting, obstacle sliding, recovery, camera lead and zoom.
-- [x] Animated front-wheel steering, wheel rotation from distance traveled, suspension, fan rotation, clippings, light transitions and trees that move out of view.
+- [x] Animated front-wheel steering, wheel rotation from distance traveled, suspension, fan rotation, light transitions and trees that move out of view.
 - [x] Contracts map with remaining grass, obstacles, mower position and heading, protected beds in the flower trial and loot markers with a scanner.
 - [x] GPU-instanced tapered grass, wind, mower bend, directional cuts, tracks, clippings, combos and hidden loot.
 - [x] Twelve plant classes with drag, terrain and speed interactions. A low-power deck slows down in heavy growth so every contract remains accessible.
@@ -16,7 +19,7 @@
 - [x] Collection book, nine finds, achievements, statistics and permanent bonuses.
 - [x] Five graphics choices, battery saver, effects toggles, contrast, handedness, FPS and navigation assist.
 - [x] Web Audio effects, vibration on supported devices and a device-local music player.
-- [x] Versioned saves, backup recovery, manual export and import, fullscreen control next to Pause, keyboard shortcut and an installable web game with home-screen instructions.
+- [x] Versioned saves, backup recovery, manual export and import, fullscreen control next to Pause at rest, keyboard shortcut and an installable web game with home-screen instructions.
 - [x] Signed standalone Android APK with packaged offline assets, fullscreen preference and document picker integration. See [Android](../android/README.md).
 - [ ] Bundled original background score. Sound generated a clip but its files could not be imported into the project.
 - [ ] Physical Android performance, installation and extended human playtesting. See TESTING.md.

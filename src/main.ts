@@ -1,11 +1,13 @@
 /// <reference types="vite/client" />
 import './style.css'
+import './play.css'
 import { controls } from './controls.ts'
 import { android } from './phone.ts'
 import { Game, offline } from './game.ts'
 import { load, persist } from './save.ts'
 import { view } from './render.ts'
-import { ui, el } from './ui.ts'
+import { ui } from './ui.ts'
+import { el } from './hud.ts'
 import { Music } from './music.ts'
 import { Sound } from './sound.ts'
 const canvas = document.querySelector('canvas')!
@@ -19,9 +21,9 @@ if (
     'Cripcrop needs WebGL 2. Check hardware acceleration or try a newer browser.'
   throw Error('WebGL 2 unavailable')
 }
-const p = load(),
-  away = offline(p),
-  g = new Game(p),
+const p = load()
+offline(p)
+const g = new Game(p),
   v = view(g, canvas),
   audio = new Sound(),
   stick = el('stick')
@@ -32,6 +34,7 @@ let last = performance.now(),
   frames = 0,
   hudTime = 0,
   cacheTime = last,
+  lastDrive = last,
   asleep = false
 function unlock() {
   audio.start()
@@ -43,7 +46,7 @@ const menu = ui(
   () => {
     input.reset()
     g.speed = g.pace = g.turnRate = 0
-    last = stamp = performance.now()
+    lastDrive = last = stamp = performance.now()
     frames = 0
     audio.silence()
   },
@@ -55,7 +58,6 @@ const menu = ui(
 g.save = () => {
   if (!asleep && !persist(g)) menu.toast('Storage full · export your save')
 }
-if (away > 1) menu.toast('Crew earned $' + Math.floor(away))
 g.save()
 document.addEventListener('pointerdown', unlock, { passive: true })
 const input = controls(
@@ -111,19 +113,34 @@ g.changed = (field, i) => {
   syncBlade(field, i)
   if (g.relax && p.settings.regrow && field.cut[i]) regrowth.set(i, p.time + 18)
 }
-let prevField = g.field
+let prevField: typeof g.field | undefined
 function tick(now: number) {
   requestAnimationFrame(tick)
   if (asleep || menu.paused()) {
     last = now
     return
   }
-  if (p.settings.low && now - last < 32) return
+  const dx = input.x,
+    dz = input.z
+  if (dx || dz || g.speed) lastDrive = now
+  // Cut idle rendering after the suspension and clippings settle. New input
+  // bypasses the cap immediately, including the first frame after a pause.
+  const resting = now - lastDrive > 2600
+  if ((p.settings.low || resting) && now - last < 32) return
   const dt = Math.max(0, Math.min(0.1, (now - last) / 1000))
   last = now
   if (prevField !== g.field) {
     regrowth.clear()
     prevField = g.field
+    // Restored relaxation lawns have no live timers. Schedule their previous
+    // cuts in small batches so a saved field doesn't all spring up at once.
+    if (g.relax && p.settings.regrow) {
+      const f = g.field
+      for (const cell of f.cells)
+        if (cell && f.cut[cell.i]) {
+          regrowth.set(cell.i, p.time + 9 + (9 * cell.i) / f.cut.length)
+        }
+    }
   }
   if (g.relax && p.settings.regrow) {
     const f = g.field
@@ -138,7 +155,7 @@ function tick(now: number) {
       } else regrowth.set(i, p.time + 2)
     }
   }
-  g.advance(dt, input.x, input.z)
+  g.advance(dt, dx, dz)
   if (!menu.paused()) audio.update(g)
   v.frame(dt)
   if (now - hudTime > 100) {
@@ -148,7 +165,7 @@ function tick(now: number) {
   frames++
   if (now - stamp > 1500) {
     const fps = (frames * 1000) / (now - stamp)
-    v.adapt(fps)
+    if (!resting && !p.settings.low && !p.settings.quality) v.adapt(fps)
     el('fps').innerText = p.settings.fps ? Math.round(fps) + ' fps' : ''
     stamp = now
     frames = 0

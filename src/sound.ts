@@ -8,7 +8,10 @@ export class Sound {
   snip!: GainNode
   wind!: BiquadFilterNode
   filter!: BiquadFilterNode
-  last = 0
+  private nextTouch = 0
+  private cutting = false
+  private lastKind = -1
+  private nextGrain = 0
   bird = 0
   start() {
     if (this.ctx) {
@@ -64,6 +67,7 @@ export class Sound {
   }
   silence() {
     if (!this.ctx) return
+    this.cutting = false
     for (const gain of [this.volume, this.air, this.snip])
       gain.gain.setTargetAtTime(0, this.ctx.currentTime, 0.04)
   }
@@ -95,10 +99,15 @@ export class Sound {
             (g.sky === 2 ? 2.4 : [3, 7].includes(g.field.world) ? 1.8 : 1)
         : 0,
     )
-    set(
-      this.filter.frequency,
-      (k === 7 ? 3900 : k === 6 ? 830 : 1800) + Math.random() * 850,
-    )
+    if (t >= this.nextGrain || k !== this.lastKind) {
+      this.nextGrain = t + 0.065
+      set(
+        this.filter.frequency,
+        (k === 7 ? 3900 : k === 6 ? 830 : 1610) +
+          Math.random() * 720 +
+          Math.min(540, g.pace * 100),
+      )
+    }
     set(
       this.snip.gain,
       s.sound ? g.load * (0.096 + g.pace * 0.014 + (k === 3 ? 0.05 : 0)) : 0,
@@ -108,11 +117,19 @@ export class Sound {
       this.tone(1720, 0.132, 0.013)
       this.tone(2020, 0.08, 0.01, 0.18)
     }
-    if (g.load > 0.45 && t > this.last) {
-      this.last = t + 0.26
-      if (s.haptic) navigator.vibrate?.(7)
-      if (s.sound && g.r.combo % 100 < 12)
-        this.tone(440 + Math.random() * 240, 0.078, 0.018)
+    // A short tactile tick marks fresh contact or denser growth.
+    const dense = k === 3 || k === 8 || k === 9 || k === 11
+    const contact = g.since < 0.11 && g.load > 0.09 && g.pace > 0.04
+    if (
+      contact &&
+      (!this.cutting || (dense && k !== this.lastKind)) &&
+      t > this.nextTouch
+    ) {
+      this.nextTouch = t + 0.47
+      if (s.haptic) navigator.vibrate?.(dense ? 10 : 6)
     }
+    this.lastKind = k
+    if (contact) this.cutting = true
+    else if (g.since > 0.23 || g.pace === 0) this.cutting = false
   }
 }

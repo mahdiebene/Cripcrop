@@ -8,7 +8,6 @@ import {
   region,
   value,
   resistance,
-  treasures,
 } from './data.ts'
 export const defaults = () => ({
   version: 1,
@@ -59,6 +58,7 @@ export const defaults = () => ({
     regrow: false,
     density: 1,
     hint: true,
+    focus: false,
   },
 })
 export type State = ReturnType<typeof defaults>
@@ -134,18 +134,15 @@ export class Game {
   heading = 0
   turbo = 0
   since = 0
-  tip = ''
   load = 0
   kind = 0
   rot = 0
   lastBoost = 0
-  message = (s: string) => {}
+  cue = (event: 'find' | 'complete' | 'perfect' | 'mile') => {}
   save = () => {}
-  paid = () => {}
-  fx = (x: number, z: number, t: number) => {}
+  fx = (x: number, z: number, t: number, find = false) => {}
   changed = (f: Field, i: number) => {}
   rebuild = () => {}
-  finish = () => {}
   constructor(p = defaults()) {
     this.p = p
     this.enter()
@@ -271,7 +268,6 @@ export class Game {
     }
     this.r = r
     this.reversing = false
-    this.tip = ''
     this.since = this.load = this.kind = 0
     this.adjacent.clear()
     this.pace =
@@ -339,6 +335,8 @@ export class Game {
     this.save()
   }
   next() {
+    // A player can continue cutting after payment without a forced stop.
+    this.sell()
     if (this.career) {
       this.p.jobs++
       delete this.p.slots.career
@@ -403,7 +401,7 @@ export class Game {
       return (
         Math.floor(p.trail / 100) / 10 + ' km · Sector ' + r.cx + ', ' + r.cz
       )
-    if (r.done) return 'Paid · Next job ›'
+    if (r.done) return r.perfect ? 'Perfect cut' : 'Complete'
     if (this.failed) return 'Retry challenge'
     if (p.mode === 3)
       return [
@@ -420,7 +418,6 @@ export class Game {
     return t && n < t ? n + '/' + t + ' ' + name + ' · 95%' : 'Mow 95%'
   }
   sell() {
-    if (this.r.bank >= 0.5) this.paid()
     income(this.p, this.r.bank)
     this.r.bag = this.r.bank = 0
   }
@@ -429,9 +426,7 @@ export class Game {
   advance(dt: number, x: number, z: number) {
     const steps = Math.ceil(dt * 60)
     for (let i = 0; i < steps; i++) {
-      const paid = this.r.done
       this.update(dt / steps, x, z)
-      if (!paid && this.r.done) break
     }
   }
   update(dt: number, dx: number, dz: number) {
@@ -494,10 +489,12 @@ export class Game {
       steps = Math.ceil(d / 0.13),
       sx = -Math.sin(r.a),
       sz = -Math.cos(r.a)
+    // Store the lay of the grass. Use the dominant axis so tiny steering
+    // corrections on a southbound or westbound pass can't flip its color.
+    const lay = (Math.abs(sz) >= Math.abs(sx) ? sz : sx) < 0 ? 1 : 3
     let hits = 0,
       drag = 1,
-      rare = false,
-      boost = false
+      rare = false
     for (let n = 0; n < steps; n++) {
       let x = r.x + (sx * d) / steps,
         z = r.z + (sz * d) / steps
@@ -528,7 +525,7 @@ export class Game {
         p.trail += moved
         if (Math.floor(p.trail / 1000) > km) {
           income(p, 500 * (km + 1))
-          this.message(km + 1 + ' km · +$' + 500 * (km + 1))
+          this.cue('mile')
           rare = true
         }
       }
@@ -551,7 +548,7 @@ export class Game {
         field.visit(ox, oz, rad + pick, (cell, ds) => {
           const { t, i } = cell
           if (ds > rad * rad && cell.loot < 0) return
-          field.cut[i] = sz < -0.2 ? 1 : sx > 0 ? 2 : 3
+          field.cut[i] = lay
           field.left--
           field.dirty = true
           this.changed(field, i)
@@ -627,26 +624,26 @@ export class Game {
             r.found++
             income(p, cash * (id === 1 ? 550 : 125))
             if (id === 8) this.turbo = 9
-            this.paid()
-            this.message(treasures[id] + ' found!')
+            this.fx(cell.x + field.offsetX, cell.z + field.offsetZ, t, true)
+            this.cue('find')
             rare = true
-          }
-          if (t === 4 && this.tip !== 'Goldleaf') {
-            this.tip = 'Goldleaf'
-            this.message('Goldleaf · ×14')
           }
           if (this.lv(18) && r.combo >= this.lastBoost + 500) {
             this.lastBoost = r.combo
             this.turbo = 5
-            boost = true
           }
         })
       }
       if (this.endless) {
         for (let g of this.adjacent.values()) mow(g, x, z, radius)
       } else mow(f, x, z, radius)
-      if (this.drone && !(p.mode === 3 && p.trial === 4))
-        mow(f, ...this.dronePos(), 0.49, true)
+      if (this.drone && !(p.mode === 3 && p.trial === 4)) {
+        const [u, v] = this.dronePos()
+        if (this.endless)
+          for (const sector of this.adjacent.values())
+            mow(sector, u, v, 0.49, true)
+        else mow(f, u, v, 0.49, true)
+      }
     }
     this.pace = Math.min(this.speed, (r.dist - startDistance) / dt)
     if (hits) {
@@ -662,12 +659,10 @@ export class Game {
         if (Math.abs(sz) > 0.85) r.vertical++
         if (!this.relax) {
           income(p, (m === 0 ? 3 : 1.5) * 1.39 ** p.world)
-          if (r.lines <= 2 || p.mode === 3) this.message('Straight pass!')
         }
       }
       this.load = Math.min(1, this.load + hits * 0.06)
       this.drag = drag
-      if (boost) this.message('Turbo!')
       if (rare && p.time - this.lastSave > 1) {
         this.lastSave = p.time
         this.save()
@@ -682,12 +677,12 @@ export class Game {
       const k = slot(p) === 'career' ? 'Job ' + (p.jobs + 1) : slot(p)
       p.records[k] = Math.min(p.records[k] || Infinity, r.sec)
       this.save()
-      this.finish()
+      if (f.left) this.cue('complete')
     }
     if (!f.left && !r.perfect && r.done) {
       r.perfect = true
       income(p, this.payout * 0.5)
-      this.message('Perfect lawn · +50%')
+      this.cue('perfect')
       this.save()
     }
   }
