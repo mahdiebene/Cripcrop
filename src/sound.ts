@@ -74,11 +74,11 @@ export class Sound {
       s = g.p.settings,
       k = g.kind
     const set = (a: AudioParam, n: number) => a.setTargetAtTime(n, t, 0.068)
-    set(this.motor.frequency, 43 + g.m * 6 + g.speed * 10 - 9 * g.load)
-    set(this.rotor.frequency, 92 + g.m * 13 + g.speed * 19 + g.lv(1) * 6)
+    set(this.motor.frequency, 43 + g.m * 6 + g.pace * 10 - 9 * g.load)
+    set(this.rotor.frequency, 92 + g.m * 13 + g.pace * 19 + g.lv(1) * 6)
     set(
       this.volume.gain,
-      s.sound ? (g.m === 1 ? 0.001 : 0.008) + g.speed * 0.004 : 0,
+      s.sound ? (g.m === 1 ? 0.001 : 0.008) + g.pace * 0.004 : 0,
     )
     set(
       this.wind.frequency,
@@ -101,7 +101,7 @@ export class Sound {
     )
     set(
       this.snip.gain,
-      s.sound ? g.load * (0.096 + g.speed * 0.014 + (k === 3 ? 0.05 : 0)) : 0,
+      s.sound ? g.load * (0.096 + g.pace * 0.014 + (k === 3 ? 0.05 : 0)) : 0,
     )
     if (t > this.bird && s.ambient) {
       this.bird = t + 6 + Math.random() * 14

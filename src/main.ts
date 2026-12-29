@@ -1,5 +1,7 @@
 /// <reference types="vite/client" />
 import './style.css'
+import { controls } from './controls.ts'
+import { android } from './phone.ts'
 import { Game, offline } from './game.ts'
 import { load, persist } from './save.ts'
 import { view } from './render.ts'
@@ -25,30 +27,24 @@ const p = load(),
   stick = el('stick')
 const music = new Music()
 music.enabled = p.settings.music
-const keys = new Set<string>()
-let x = 0,
-  z = 0,
-  id = -1,
-  bx = 0,
-  bz = 0,
-  last = 0,
-  stamp = 0,
+let last = performance.now(),
+  stamp = last,
   frames = 0,
   hudTime = 0,
-  cacheTime = 0,
+  cacheTime = last,
   asleep = false
-function reset() {
-  keys.clear()
-  x = z = 0
-  id = -1
-  stick.style.display = 'none'
+function unlock() {
+  audio.start()
+  music.resume()
 }
 const menu = ui(
   g,
   v.machine,
   () => {
-    reset()
-    g.speed = 0
+    input.reset()
+    g.speed = g.pace = g.turnRate = 0
+    last = stamp = performance.now()
+    frames = 0
     audio.silence()
   },
   (n) => {
@@ -61,61 +57,19 @@ g.save = () => {
 }
 if (away > 1) menu.toast('Crew earned $' + Math.floor(away))
 g.save()
-document.addEventListener(
-  'pointerdown',
-  () => {
-    audio.start()
-    music.resume()
-  },
-  { passive: true },
+document.addEventListener('pointerdown', unlock, { passive: true })
+const input = controls(
+  canvas,
+  stick,
+  p,
+  menu.paused,
+  menu.back,
+  unlock,
+  menu.fullscreen,
 )
-canvas.onpointerdown = (e) => {
-  if (id !== -1 || menu.paused()) return
-  canvas.setPointerCapture((id = e.pointerId))
-  bx = e.clientX
-  bz = e.clientY
-  stick.style.cssText = 'display:block;left:' + bx + 'px;top:' + bz + 'px'
-  stick.firstElementChild!.setAttribute('style', '')
-}
-canvas.onpointermove = (e) => {
-  if (e.pointerId !== id) return
-  let a = e.clientX - bx,
-    b = e.clientY - bz,
-    d = Math.hypot(a, b),
-    scale = Math.min(1, 39 / (d || 1))
-  const push =
-    Math.min(1, (Math.max(0, d - 6) * p.settings.sensitivity) / 43) / (d || 1)
-  if (d > 8) p.tutorial = false
-  const nx = a * push,
-    nz = b * push
-  if (!push || Math.hypot(nx - x, nz - z) > 0.024) {
-    x = nx
-    z = nz
-  }
-  stick.firstElementChild!.setAttribute(
-    'style',
-    'transform:translate(' + a * scale + 'px,' + b * scale + 'px)',
-  )
-}
-canvas.onlostpointercapture =
-  canvas.onpointercancel =
-  canvas.onpointerup =
-    (e) => {
-      if (id === e.pointerId) reset()
-    }
-canvas.oncontextmenu = (e) => e.preventDefault()
-onkeydown = (e) => {
-  if (e.repeat) return
-  if (e.key === 'Escape') menu.open(menu.paused() ? '' : 'home')
-  if (menu.paused()) return
-  audio.start()
-  keys.add(e.key.toLowerCase())
-  p.tutorial = false
-}
-onkeyup = (e) => keys.delete(e.key.toLowerCase())
-const held = (a, b) => +(keys.has(a) || keys.has(b))
+if (android) window.cripcropBack = menu.back
 function sleep() {
-  reset()
+  input.reset()
   if (!asleep) {
     g.save()
     asleep = true
@@ -135,10 +89,16 @@ function wake() {
 onpagehide = onblur = sleep
 onpageshow = onfocus = wake
 document.onvisibilitychange = () => (document.hidden ? sleep() : wake())
+let previousWidth = innerWidth
 onresize = () => {
-  reset()
+  // Dynamic address bars change height mid-gesture. Only cancel on rotation
+  // or a true width change.
+  if (innerWidth !== previousWidth) {
+    input.reset()
+    previousWidth = innerWidth
+  }
   v.resize()
-  v.frame(0.016)
+  if (menu.paused() && !asleep) v.frame(0)
 }
 canvas.addEventListener('webglcontextlost', (e) => {
   e.preventDefault()
@@ -159,15 +119,13 @@ function tick(now: number) {
     return
   }
   if (p.settings.low && now - last < 32) return
-  const dt = Math.min(0.075, (now - last) / 1000)
+  const dt = Math.max(0, Math.min(0.1, (now - last) / 1000))
   last = now
-  let a = x + held('d', 'arrowright') - held('a', 'arrowleft'),
-    b = z + held('s', 'arrowdown') - held('w', 'arrowup')
+  if (prevField !== g.field) {
+    regrowth.clear()
+    prevField = g.field
+  }
   if (g.relax && p.settings.regrow) {
-    if (prevField !== g.field) {
-      regrowth.clear()
-      prevField = g.field
-    }
     const f = g.field
     for (const [i, when] of regrowth) {
       if (when > p.time) break
@@ -180,7 +138,7 @@ function tick(now: number) {
       } else regrowth.set(i, p.time + 2)
     }
   }
-  g.update(dt, a, b)
+  g.advance(dt, input.x, input.z)
   if (!menu.paused()) audio.update(g)
   v.frame(dt)
   if (now - hudTime > 100) {
@@ -202,5 +160,5 @@ function tick(now: number) {
 }
 menu.hud()
 requestAnimationFrame(tick)
-if (import.meta.env.PROD && 'serviceWorker' in navigator)
+if (!android && import.meta.env.PROD && 'serviceWorker' in navigator)
   navigator.serviceWorker.register('./sw.js')

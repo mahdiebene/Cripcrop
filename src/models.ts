@@ -76,6 +76,7 @@ export function mower(g: Game) {
       g.p.paint === 1 ? 0xffb61a : g.p.paint === 2 ? 0x48edff : machines[m][5],
     W = g.width
   const group = new T.Group(),
+    motor = new Build(),
     wheels: T.Group[] = [],
     blades: T.Group[] = []
   let cab = m > 4 && m < 10,
@@ -145,6 +146,7 @@ export function mower(g: Game) {
       let wheel = t.group()
       wheel.position.set(side * Math.min(W * 0.42, 0.74), r, front * 0.373 * H)
       group.add(wheel)
+      wheel.userData = { radius: r, front: front < 0 }
       wheels.push(wheel)
     }
     p(4, cream, side * 0.29, 0.438, -0.385, 0.15, 0.09, 0.07)
@@ -174,20 +176,24 @@ export function mower(g: Game) {
   p(4, paint, 0, 0.688 * H, z, 0.61 * H, 0.18, 0.6 * H)
   if (m === 0 || m === 2 || m === 5 || m === 8) {
     p(2, dark, 0, 0.79 * H, z, 0.425, 0.11, 0.425)
-    p(2, steel, 0, 0.856 * H, z, 0.195, 0.04, 0.195)
-    for (let k = 0; k < 9; k++)
-      p(
+    p(2, black, 0, 0.856 * H, z, 0.33, 0.04, 0.33)
+    for (let k = 0; k < 6; k++) {
+      const a = (k * Math.PI) / 3
+      motor.put(
+        4,
+        k % 2 ? steel : cream,
+        0.102 * Math.cos(a),
         0,
-        black,
-        0.154 * Math.cos(k * 0.698),
-        0.849 * H,
-        z + 0.154 * Math.sin(k * 0.698),
-        0.082,
-        0.02,
-        0.026,
+        0.102 * Math.sin(a),
+        0.117,
+        0.019,
+        0.038,
         0,
-        -k * 0.698,
+        0.38 - a,
       )
+    }
+    motor.put(2, paint, 0, 0.019, 0, 0.125, 0.039, 0.125)
+    motor.put(2, cream, 0, 0.04, 0, 0.068, 0.012, 0.068)
   } else
     for (let i = -2; i <= 2; i++)
       p(
@@ -229,8 +235,20 @@ export function mower(g: Game) {
   if (g.lv(17))
     for (let s of [-1, 1])
       p(4, 0xfa4242, s * 0.37, 0.396, -0.49, 0.098, 0.156, 0.244)
-  group.add(b.group())
-  return { group, wheels, blades }
+  if (m < 5) {
+    // Reinforced discharge chute, deck rivets and handle crossbar.
+    p(4, dark, W * 0.44, 0.255, 0.08, 0.22, 0.186, 0.32, 0, -0.19, 0.22)
+    p(4, paint, W * 0.43, 0.34, 0.08, 0.24, 0.08, 0.31, 0, -0.19, 0.22)
+    p(2, steel, 0, 0.94, 1.24, 0.038, 0.65, 0.038, 0, 0, Math.PI / 2)
+    for (const side of [-1, 1]) {
+      p(2, cream, side * 0.235, 0.55, 0.705, 0.041, 0.043, 0.041)
+      p(4, steel, side * 0.318, 1.087, 1.48, 0.074, 0.059, 0.055, 0.98)
+    }
+  }
+  const fan = motor.group()
+  fan.position.set(0, 0.89 * H, z)
+  group.add(b.group(), fan)
+  return { group, wheels, blades, fan, width: W }
 }
 export function landscape(g: Game, f: Field) {
   let b = new Build(),
@@ -275,8 +293,12 @@ export function landscape(g: Game, f: Field) {
         )
       }
     if (!out) {
+      // Keep a visible stump and root circle when the canopy eases away.
+      p(2, 0x965031, x, 0.22 * r, z, r * 0.81, 0.46 * r, r * 0.81)
+      p(2, 0xe8ac6a, x, 0.46 * r, z, r * 0.65, 0.018, r * 0.65)
+      p(2, 0xbe8549, x, 0.478 * r, z, r * 0.39, 0.01, r * 0.39)
       let group = t.group()
-      group.userData = { x, z }
+      group.userData = { x, z, r }
       trees.push(group)
     }
   }
@@ -295,7 +317,21 @@ export function landscape(g: Game, f: Field) {
     if (type === 'tree' || type === 'pine') tree(x, z, r, type === 'pine')
     else if (type === 'pool') {
       p(2, 0xe6ce8b, x, 0.02, z, 2 * r, 0.08, 2 * r)
-      p(2, 0x2fbfca, x, 0.073, z, r * 1.85, 0.05, r * 1.85)
+      p(2, 0x5eddd8, x, 0.073, z, r * 1.85, 0.05, r * 1.85)
+      p(2, 0x269fb4, x, 0.095, z, r * 1.53, 0.011, r * 1.53)
+      for (let j = 0; j < 5; j++) {
+        const a = j * 0.32
+        p(
+          5,
+          0xb3bc9b,
+          x + Math.cos(a) * r,
+          0.14,
+          z - Math.sin(a) * r,
+          0.33,
+          0.25,
+          0.31,
+        )
+      }
       for (let i = 0; i < 9; i++)
         p(
           2,
@@ -415,6 +451,16 @@ export function landscape(g: Game, f: Field) {
         p(5, j % 2 ? 0xff8673 : cream, x, 0.51, z, 0.18, 0.19, 0.18)
       }
       if (i % 3 === 0) tree(i, h + 6 + R() * 3, 1 + R() * 0.32, false, true)
+    }
+    const flowers = rng(f.seed + 78)
+    for (let i = 0; i < Math.round(7 * h); i++) {
+      const x = (flowers() - 0.5) * h * 2,
+        z = h + 1.03 + (flowers() - 0.5) * 0.7
+      const color = [0xff7462, 0xffc632, 0xfff5d6, 0xff9ebd][i % 4]
+      const y = 0.68 + flowers() * 0.36
+      p(2, 0x518142, x, y - 0.2, z, 0.036, 0.4, 0.036)
+      p(1, color, x, y, z, 0.194, 0.14, 0.194)
+      p(1, 0xffeb89, x, y + 0.072, z, 0.087, 0.057, 0.087)
     }
     let z = -h - 2.5
     p(4, w === 4 ? 0xcf5039 : cream, 0, 1.39, z, 4.6, 2.89, 3.7)

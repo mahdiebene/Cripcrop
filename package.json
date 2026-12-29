@@ -1,14 +1,16 @@
 {
   "name": "cripcrop",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "private": true,
   "type": "module",
   "scripts": {
     "dev": "vite --host 0.0.0.0",
     "build": "tsc --noEmit && vite build && node cache.mjs",
     "preview": "vite preview --host 0.0.0.0",
-    "test": "node --experimental-strip-types tests/sim.mjs && node --expose-gc --experimental-strip-types tests/extended.mjs",
-    "browser": "node tests/browser.mjs"
+    "test": "node --experimental-strip-types tests/steering.mjs && node --experimental-strip-types tests/sim.mjs && node --expose-gc --experimental-strip-types tests/extended.mjs",
+    "browser": "node tests/browser.mjs",
+    "phone": "node tests/phone.mjs && node tests/android.mjs",
+    "predev": "node cache.mjs --icons"
   },
   "dependencies": {
     "three": "0.180.0",

@@ -1,5 +1,6 @@
 import fs from 'node:fs'
 import { PNG } from 'pngjs'
+const iconsOnly = process.argv.includes('--icons')
 for (let width of [192, 512]) {
   const png = new PNG({ width, height: width })
   for (let i = 0; i < width * width; i++) {
@@ -34,21 +35,33 @@ for (let width of [192, 512]) {
       rect(0, -0.039, r, r, r, v)
     png.data.writeUInt32BE(c * 256 + 255, i * 4)
   }
-  fs.writeFileSync('dist/' + width + '.png', PNG.sync.write(png))
+  fs.writeFileSync(
+    (iconsOnly ? 'public/' : 'dist/') + width + '.png',
+    PNG.sync.write(png),
+  )
 }
+if (iconsOnly) process.exit(0)
 const paths = [
   './',
   ...fs
     .readdirSync('dist', { recursive: true })
-    .filter((f) => fs.statSync('dist/' + f).isFile() && f !== 'sw.js')
+    .filter(
+      (f) =>
+        fs.statSync('dist/' + f).isFile() &&
+        f !== 'sw.js' &&
+        f !== 'Cripcrop.apk',
+    )
     .map((f) => './' + f),
 ]
 fs.writeFileSync(
   'dist/sw.js',
   `
 const version='cripcrop-${Date.now()}'
-self.oninstall=e=>e.waitUntil(caches.open(version).then(c=>c.addAll(${JSON.stringify(paths)})))
+self.oninstall=e=>e.waitUntil(caches.open(version).then(c=>c.addAll(${JSON.stringify(paths)})).then(()=>self.skipWaiting()))
 self.onactivate=e=>e.waitUntil(caches.keys().then(keys=>Promise.all(keys.filter(k=>k.startsWith('cripcrop-')&&k!==version).map(k=>caches.delete(k)))).then(()=>clients.claim()))
-self.onfetch=e=>{if(e.request.method==='GET'&&new URL(e.request.url).origin===location.origin)e.respondWith(caches.open(version).then(async c=>(await c.match(e.request,{ignoreSearch:true}))||fetch(e.request)))}
+self.onfetch=e=>{if(e.request.method==='GET'&&new URL(e.request.url).origin===location.origin&&!new URL(e.request.url).pathname.endsWith('.apk'))e.respondWith(caches.open(version).then(async c=>(await c.match(e.request,{ignoreSearch:true}))||fetch(e.request)))}
 `,
 )
+// A separate native download, excluded from both the precache and APK assets.
+if (fs.existsSync('release/Cripcrop.apk'))
+  fs.copyFileSync('release/Cripcrop.apk', 'dist/Cripcrop.apk')

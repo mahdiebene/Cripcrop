@@ -2,3 +2,10 @@ node_modules
 dist
 *.log
 shots
+
+# Generated dev icons and private Android credentials
+public/192.png
+public/512.png
+*.jks
+*.p12
+*.keystore

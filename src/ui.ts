@@ -1,4 +1,15 @@
 import {
+  android,
+  full,
+  lockedFull,
+  bindDisplay,
+  toggleFullscreen,
+  fullscreenLabel,
+  installPanel,
+  install,
+} from './phone.ts'
+import { overview } from './overview.ts'
+import {
   tasks,
   counts,
   first,
@@ -23,6 +34,12 @@ export const el = (id: string) => document.getElementById(id)!
 const icon = (path: string) =>
   '<svg viewBox="0 0 24 24"><path d="' + path + '"/></svg>'
 const icons = {
+  expand: 'M3 9V4h6M15 4h6v5M3 15v5h6M15 20h6v-5',
+  shrink: 'M9 3v6H3M15 3v6h6M9 21v-6H3M15 21v-6h6',
+  phone:
+    'M7 3h10q2 0 2 2v14q0 2-2 2H7q-2 0-2-2V5q0-2 2-2M12 6v8m-3-3 3 3 3-3M11 18h2',
+  play: 'M6 4v16l13-8z',
+  gear: 'M4 6h4m4 0h8M4 18h8m4 0h4M8 3v6m8 6v6M4 12h12m4 0h0M16 9v6',
   pause: 'M8 5v14M16 5v14',
   map: 'M2 5l7-3 6 3 7-3v17l-7 3-6-3-7 3zM9 2v17M15 5v17',
   garage: 'M2 21V9l10-7 10 7v12H2M6 21V10h12v11M6 14h12M6 18h12',
@@ -59,6 +76,7 @@ const row = (a: string, b: string, c = '') =>
   '</div>'
 const labels = {
   home: 'Cripcrop',
+  install: 'Get the game',
   worlds: 'Travel',
   garage: 'Garage',
   up: 'Upgrades',
@@ -99,14 +117,106 @@ export function ui(
     dirty = false
   for (let i of ['pause', 'map', 'garage', 'up'])
     el(i).innerHTML = icon(icons[i]) + (i === 'up' ? 'Upgrade' : '')
+  function display() {
+    const control = el('expand')
+    control.hidden = !!lockedFull()
+    control.innerHTML = icon(full() ? icons.shrink : icons.expand)
+    control.setAttribute('aria-label', fullscreenLabel())
+    control.title = fullscreenLabel() + ' (F)'
+    if (['home', 'settings', 'install'].includes(active)) open(active, true)
+  }
+  function fullscreen() {
+    void toggleFullscreen(() => {
+      if (android) return toast('Fullscreen unavailable')
+      open('install')
+      main.insertAdjacentHTML(
+        'afterbegin',
+        '<p>For fullscreen on this browser, launch the game from your home screen.</p>',
+      )
+    })
+  }
+  function phoneTools() {
+    return (
+      '<div class="grid quick">' +
+      (lockedFull()
+        ? ''
+        : button(
+            icon(full() ? icons.shrink : icons.expand) + fullscreenLabel(),
+            'fullscreen',
+          )) +
+      (android
+        ? ''
+        : button(
+            icon(icons.phone) + 'Install game',
+            'install',
+            'install-btn',
+          )) +
+      '</div>'
+    )
+  }
+  function back() {
+    if (active === 'home' && android) return false
+    open(active === 'home' ? '' : 'home')
+    return true
+  }
   function toast(str: string) {
-    el('toast').textContent = str
+    const node = el('toast')
+    node.textContent = str
+    if (s.motion && !matchMedia('(prefers-reduced-motion: reduce)').matches)
+      node.animate(
+        [
+          { opacity: 0, translate: '0 6px' },
+          { opacity: 1, translate: '0 0' },
+        ],
+        { duration: 160 },
+      )
     clearTimeout(timer)
     timer = window.setTimeout(() => (el('toast').textContent = ''), 1900)
   }
   g.message = (str) => {
     toast(str)
     ping(720)
+  }
+  let lastCoin = -Infinity
+  g.paid = () => {
+    if (
+      !s.particles ||
+      !s.motion ||
+      g.relax ||
+      p.time - lastCoin < 1.6 ||
+      matchMedia('(prefers-reduced-motion: reduce)').matches
+    )
+      return
+    lastCoin = p.time
+    const money = el('money')
+    const end = money.getBoundingClientRect()
+    const coin = document.createElement('i')
+    coin.className = 'coin reward'
+    coin.textContent = '$'
+    el('hud').append(coin)
+    const dx = end.left + 22 - innerWidth / 2,
+      dy = end.top + 22 - innerHeight / 2
+    const flight = coin.animate(
+      [
+        { transform: 'translate(0,-25px) scale(.3)', opacity: 0 },
+        {
+          transform: 'translate(' + dx * 0.46 + 'px,-92px) scale(.84)',
+          opacity: 1,
+          offset: 0.31,
+        },
+        {
+          transform: 'translate(' + dx + 'px,' + dy + 'px) scale(.6)',
+          opacity: 0.74,
+        },
+      ],
+      { duration: 530, easing: 'ease-in' },
+    )
+    flight.onfinish = () => {
+      coin.remove()
+      money.animate([{ scale: 1 }, { scale: 1.08 }, { scale: 1 }], {
+        duration: 210,
+      })
+    }
   }
   g.finish = () => {
     ping(1050)
@@ -129,7 +239,7 @@ export function ui(
     grid(
       modes
         .map((m, i) => button(m, 'mode:' + i, p.mode === i ? 'active' : ''))
-        .join(''),
+        .join('') + button('How to play', 'guide'),
     )
   const range = (key: string, a: number, b: number) =>
     row(
@@ -158,19 +268,27 @@ export function ui(
       m = g.m,
       w = p.world
     switch (active) {
+      case 'install':
+        return installPanel()
       case 'home':
         return (
-          button('Resume', 'close', 'go') +
-          '<p>' +
+          '<div class="app-card"><img src="./192.png" alt=""><div>' +
           worlds[g.field.world][0] +
-          ' · ' +
+          '<small>' +
           modes[p.mode] +
           ' · ' +
           weather[g.sky] +
           ' · ' +
           seasons[g.season] +
-          '</p>' +
+          '</small></div></div>' +
+          '<div class="resume">' +
+          button(icon(icons.play) + 'Resume', 'close', 'go') +
+          button(icon(icons.gear) + 'Settings', 'settings') +
+          '</div>' +
+          phoneTools() +
+          '<h3>Play modes</h3>' +
           modesRow() +
+          '<h3>Garden Club</h3>' +
           menu(
             'worlds',
             'contracts',
@@ -181,19 +299,22 @@ export function ui(
             'awards',
             'book',
             'stats',
-            'settings',
-            'guide',
             'prestige',
           ) +
           button('Return to spawn', 'recover')
         )
       case 'guide':
         return (
-          '<p>Drag in any direction or hold WASD. Small drags help with precision. Release to empty your hopper. You earn 80% immediately and the rest on unloading.</p><p>Follow fresh grass to build a combo. Keep heading straight for 6 m for a tip. Slow down in daisies, sprint on straw and upgrade strength to push through brambles. Look for glowing gold.</p><p>Finish at 95% or earn half the fee again for a perfect cut. The route starts with four jobs. Later regions add specialty contracts. A perfect cut also satisfies any career objective. Changing modes keeps your lawn.</p>' +
+          '<p>Drag anywhere or hold WASD or the arrows. Use short drags for precision. The joystick follows long swipes. A green ring helps you line up straight passes. Turn this off in Settings. Tap the progress bar to see the field. Release to empty your hopper. You earn 80% immediately and the rest on unloading.</p><p>Follow fresh grass to build a combo. Keep heading straight for 6 m for a tip. Slow down in daisies, sprint on straw and upgrade strength to push through brambles. Look for glowing gold.</p><p>Finish at 95% or earn half the fee again for a perfect cut. The route starts with four jobs. Later regions add specialty contracts. A perfect cut also satisfies any career objective. Changing modes keeps your lawn.</p>' +
           menu('contracts', 'up')
         )
       case 'contracts':
         return (
+          '<div class="field-card"><canvas id="overview" aria-label="Top-down coverage map"></canvas><div>' +
+          worlds[g.field.world][0] +
+          '<small>' +
+          Math.floor(g.progress * 100) +
+          '% mowed</small><p>Dark green shows uncut grass. The red arrow marks your mower.</p></div></div>' +
           row(
             worlds[w][0],
             modes[p.mode] +
@@ -559,6 +680,9 @@ export function ui(
         )
       case 'settings':
         return (
+          phoneTools() +
+          '<h3>Controls</h3>' +
+          toggle('assist', 'Straight-line assist') +
           range('zoom', 0.75, 1.55) +
           range('sensitivity', 0.55, 1.8) +
           row(
@@ -590,7 +714,7 @@ export function ui(
             'song',
           ) +
           toggle('music', 'Background music') +
-          button('Toggle fullscreen', 'fullscreen') +
+          '<h3>Game data</h3>' +
           grid(
             button('Export save', 'export') + button('Import save', 'import'),
           ) +
@@ -613,9 +737,11 @@ export function ui(
     }
   }
   function open(id: string, keep = false) {
-    stop()
+    if (!active || !id) stop()
+    if (!active && id) g.save()
     active = id
     overlay.hidden = !id
+    el('hud').inert = !!id
     if (!id) {
       redraw()
       hud()
@@ -633,6 +759,7 @@ export function ui(
         '<button aria-label="Resume"',
       )
     main.innerHTML = contents()
+    if (active === 'contracts') overview(el('overview') as HTMLCanvasElement, g)
     main.scrollTop = y
   }
   main.onchange = (e) => {
@@ -654,7 +781,6 @@ export function ui(
     ping(415)
     if (id === 'contracts' && g.r.done && target.closest('#goal'))
       return open('finish')
-    if (id === 'contracts' && g.failed) return open('contracts')
     if (labels[id]) return open(id)
     dirty = false
     switch (id) {
@@ -760,17 +886,16 @@ export function ui(
         tab = i
         break
       case 'fullscreen':
-        if (!document.fullscreenEnabled) {
-          alert('Use Install app from your browser for fullscreen.')
-          break
-        }
-        ;(document.fullscreenElement
-          ? document.exitFullscreen()
-          : document.documentElement.requestFullscreen()
-        ).catch(() => alert('Fullscreen unavailable'))
-        break
+        return fullscreen()
+      case 'prompt':
+        void install()
+        return
       case 'export': {
         g.save()
+        if (android) {
+          android.exportSave(encode(p))
+          return
+        }
         let a = document.createElement('a')
         a.download = 'Cripcrop.json'
         a.href = URL.createObjectURL(
@@ -783,7 +908,7 @@ export function ui(
       case 'import': {
         let a = document.createElement('input')
         a.type = 'file'
-        a.accept = '.json'
+        a.accept = 'application/json,.json'
         a.onchange = async () => {
           try {
             let state = decode(await a.files![0].text())
@@ -810,14 +935,21 @@ export function ui(
       el('money').innerHTML = coin(p.cash)
       el('money').dataset.n = fmt(p.cash)
     }
+    document.body.classList.toggle('still', !s.motion)
+    el('region').textContent = worlds[g.field.world][0]
     el('label').textContent = g.objective
+    el('goal').classList.toggle('paid', g.r.done)
+    el('goal').classList.toggle('failed', g.failed)
+    el('goal').classList.toggle('endless', g.endless)
     el('percent').textContent = g.endless
       ? ''
       : Math.floor(g.progress * 100) + '%'
     el('goal').querySelector('i')!.style.width = g.progress * 100 + '%'
     el('tutorial').hidden = !p.tutorial || g.relax
     el('bonus').textContent = [
-      r.combo > 50 ? '×' + r.combo : '',
+      r.combo >= 50
+        ? r.combo + ' streak · +' + Math.min(60, Math.floor(r.combo / 18)) + '%'
+        : '',
       g.turbo > 0 ? 'Turbo' : '',
       r.bag > g.capacity * 0.6
         ? 'Bag ' + Math.floor((100 * r.bag) / g.capacity) + '%'
@@ -843,9 +975,10 @@ export function ui(
         }
       let e = el('guide')
       e.hidden = false
-      e.textContent = '➜'
-      e.style.transform = 'translateX(-50%) rotate(' + theta + 'rad)'
+      e.style.transform =
+        'translate(-50%,-50%) rotate(' + theta + 'rad) translateX(76px)'
     }
   }
-  return { hud, toast, open, paused: () => !!active }
+  bindDisplay(display)
+  return { hud, toast, open, back, fullscreen, paused: () => !!active }
 }

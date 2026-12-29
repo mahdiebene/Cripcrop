@@ -177,7 +177,7 @@ export class Field {
   near(x: number, z: number) {
     return this.bins.get(Math.floor(x / 4) * 1024 + Math.floor(z / 4)) || []
   }
-  slide(x: number, z: number, bound = true) {
+  slide(x: number, z: number, bound = true, vx = 0, vz = 0) {
     const h = this.half - 0.27
     if (bound) {
       x = clamp(x, -h, h)
@@ -188,8 +188,18 @@ export class Field {
         dz = z - o.z,
         d = Math.hypot(dx, dz)
       if (d < o.r + 0.32) {
-        x = o.x + ((dx || 0.0001) * (o.r + 0.32)) / (d || 0.0001)
-        z = o.z + (dz * (o.r + 0.32)) / (d || 0.0001)
+        // Project onto the obstacle and keep sliding even for a head-on
+        // approach. Hedges stay solid so the maze still needs steering.
+        const radius = o.r + 0.32
+        const tangent = (dz * vx - dx * vz) / (d || 1)
+        const boost =
+          o.type === 'hedge'
+            ? 0
+            : Math.max(0, 0.42 * Math.hypot(vx, vz) - Math.abs(tangent))
+        const angle =
+          Math.atan2(dx, dz) + (tangent < 0 ? -boost : boost) / radius
+        x = o.x + radius * Math.sin(angle)
+        z = o.z + radius * Math.cos(angle)
       }
     }
     return { x, z }

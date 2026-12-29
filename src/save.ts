@@ -48,6 +48,8 @@ export function decode(str: string): State {
       )
         throw Error('Invalid save')
   }
+  // Existing v1 saves predate straight-line assist.
+  p.settings.assist ??= d.settings.assist
   valid(p, d)
   valid(p.settings, d.settings)
   if (
@@ -57,6 +59,8 @@ export function decode(str: string): State {
     p.mode > 4 ||
     p.machine > 11 ||
     p.jobs > 1e6 ||
+    p.settings.sensitivity < 0.5 ||
+    p.settings.sensitivity > 2 ||
     p.settings.density < 0.5 ||
     p.settings.density > 1 ||
     p.settings.quality > 4 ||

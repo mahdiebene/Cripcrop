@@ -20,7 +20,7 @@ const grass = new T.ShaderMaterial({
   vertexShader: `
 attribute vec4 spot;
 attribute vec3 tint;
-attribute float state;
+attribute vec2 cutInfo;
 attribute float shadowWeight;
 uniform float shadows;
 uniform vec2 travel;
@@ -45,7 +45,9 @@ void main(){
  vec2 away=world-deck.xy;
  float bend=1.-smoothstep(deck.z*.91,deck.z+.53,length(away));
  bool flower=blade==7.;
+ float state=cutInfo.x;
  bool cut=state>0.;
+ float fresh=1.-smoothstep(0.,.42,clock-cutInfo.y);
  vec3 c=tint;
  float width=.085;
  if(flower){
@@ -53,19 +55,24 @@ void main(){
  if(treasure*scan>0.)show=true;
  if(!show||cut){gl_Position=vec4(0.,0.,2.,1.);return;}
  c=treasure*scan>0.?vec3(1.,.3,.01):kind==5.?(seed>.82?vec3(1.,.55,.37):vec3(1.,1.,.89)):vec3(1.,.92,.36);
- pos=base+vec2(position.x*.074+wave*.054,0.);
+ float petal=kind==5.?.095:.08;
+ if(treasure*scan>0.)petal=.14+.045*sin(clock*5.);
+ pos=base+vec2(position.x*petal+wave*.054,0.);
  height=height*1.06+position.y*.078;y=1.;
  }else if(cut){
  float a=(blade+position.x*.5)*.8976+seed;
  pos=base+vec2(cos(a),sin(a))*(1.-y)*.242;
  height=.026+.008*seed;
  y=1.;
- c=mix(vec3(.45,.77,.25),vec3(.72,.9,.42),contrast)*(.86+.063*state+.045*seed+.026*grain);
+ c=mix(vec3(.43,.76,.29),vec3(.78,.94,.47),contrast)*(.81+.084*state+.035*seed+.024*grain);
+ c+=vec3(.19,.14,.02)*fresh;
  }else{
  if(blade>detail){gl_Position=vec4(0.,0.,2.,1.);return;}
  pos+=vec2(position.x*width,0.)+y*(ray*.084+vec2(.072*wave,0.)+(travel*.135+normalize(away+vec2(.001))*.075)*bend);
  height*=1.-.44*bend;
- c*=.58+.42*y+.16*seed+.056*grain+.03*wave;
+ c*=.48+.49*y+.17*seed+.063*grain+.035*wave;
+ c*=1.-.2*bend;
+ if(kind==11.)c+=vec3(.15,.2,.27)*pow(max(0.,wave),5.);
  c+=vec3(.095,.049,.0)*y;
  if(kind>=10.)c+=.13*sin(seed*71.+clock*3.);
  }
@@ -110,11 +117,11 @@ function turf(f: Field) {
           )
           const c = colors[p.t]
           tint.push((c >> 16) / 255, ((c >> 8) & 255) / 255, (c & 255) / 255)
-          states.push(f.cut[id])
+          states.push(f.cut[id], -10)
         }
       let attr = new T.InstancedBufferAttribute(
         new Float32Array(states),
-        1,
+        2,
       ).setUsage(T.DynamicDrawUsage)
       ids.forEach((id, i) => (refs[id] = [attr, i]))
       geo.setAttribute(
@@ -130,7 +137,7 @@ function turf(f: Field) {
         'tint',
         new T.InstancedBufferAttribute(new Float32Array(tint), 3),
       )
-      geo.setAttribute('state', attr)
+      geo.setAttribute('cutInfo', attr)
       geo.instanceCount = ids.length
       geo.boundingSphere = new T.Sphere(
         new T.Vector3(k * 0.25 + 4 - f.half, 0.5, j * 0.25 + 4 - f.half),
@@ -166,7 +173,13 @@ export function view(g: Game, canvas: HTMLCanvasElement) {
     t = 0,
     auto = 1.35,
     last = '',
-    track = 0
+    track = 0,
+    nextTrack = 0,
+    lean = 0,
+    pitch = 0,
+    priorSpeed = 0,
+    previousRun = g.r,
+    wheelTravel = g.r.dist
   function build(f: Field) {
     const l = landscape(g, f),
       a = turf(f)
@@ -186,10 +199,32 @@ export function view(g: Game, canvas: HTMLCanvasElement) {
       cx = g.r.x
       cz = g.r.z
     }
-    tracks.count = track = 0
-    machine()
+    if (!machineKey || previousRun !== g.r || !g.endless) {
+      previousRun = g.r
+      tracks.count = nextTrack = 0
+      wheelTravel = track = g.r.dist
+      priorSpeed = lean = pitch = 0
+      particles.forEach((p) => (p.life = 0))
+      machine()
+    }
   }
+  let machineKey = ''
   function machine() {
+    const key = [
+      g.m,
+      g.p.paint,
+      g.mastery,
+      g.lv(0),
+      g.lv(6),
+      g.lv(17),
+      g.lv(19),
+      g.lv(20),
+      g.lv(22),
+      g.lv(23),
+      g.lv(25),
+    ].join()
+    if (key === machineKey) return
+    machineKey = key
     release(model.group)
     model = mower(g)
     scene.add(model.group)
@@ -209,6 +244,7 @@ export function view(g: Game, canvas: HTMLCanvasElement) {
       vz: 0,
       life: 0,
       size: 0,
+      color: new T.Color(),
     }))
   const tracks = new T.InstancedMesh(
     new T.BoxGeometry(0.052, 0.012, 0.15),
@@ -238,29 +274,46 @@ export function view(g: Game, canvas: HTMLCanvasElement) {
   chips.frustumCulled = tracks.frustumCulled = false
   g.fx = (x, z, k) => {
     if (!g.p.settings.particles) return
-    for (let j = 0; j < (k === 0 ? 1 : 3); j++) {
-      let i = ptr++ % particles.length,
-        o = particles[i],
-        a = Math.random() * 6.28,
-        v = 1 + Math.random() * g.speed * 0.72
+    const speed = g.pace,
+      angle = g.r.a
+    const vx = Math.cos(angle),
+      vz = -Math.sin(angle)
+    const center = Math.hypot(x - g.r.x, z - g.r.z) < g.width * 0.5 + 0.1
+    const bright = k === 4 || k >= 10
+    const pieces = bright ? 6 : k === 0 ? 1 : 3
+    for (let j = 0; j < pieces; j++) {
+      const i = ptr++ % particles.length,
+        o = particles[i]
+      const side = Math.random() < 0.76 ? 1 : -1
+      const spread = side * (0.75 + Math.random() * 1.4 + 0.16 * speed)
+      const back = 0.22 + Math.random() * (1 + speed * 0.33)
+      const radius = side * g.width * 0.41
+      const dust = k === 7 && j === 1
       Object.assign(o, {
-        x,
-        y: 0.36,
-        z,
-        vx: Math.cos(a) * v,
-        vz: Math.sin(a) * v,
-        vy: 1.6 + Math.random() * 2.75,
-        life: 0.43 + Math.random() * 0.22,
-        size: k === 7 ? 0.115 : 0.067,
+        x: center ? g.r.x + vx * radius : x,
+        y: 0.32,
+        z: center ? g.r.z + vz * radius : z,
+        vx: vx * spread - vz * back,
+        vz: vz * spread + vx * back,
+        vy:
+          (bright ? 3.5 : 1.6) +
+          Math.random() * 2 +
+          Math.min(0.85, speed * 0.15),
+        life: 0.55 + Math.random() * 0.22,
+        size: dust ? 0.104 : bright ? 0.076 : 0.056 + Math.random() * 0.025,
       })
-      chips.setColorAt(
-        i,
-        new T.Color(
-          g.r.combo > 480 && j === 1 ? 0xffeb52 : colors[k],
-        ).multiplyScalar(1.32),
-      )
+      const color =
+        bright && j % 2
+          ? 0xfffbcb
+          : dust
+            ? 0xeac982
+            : g.r.combo > 480 && j === 1
+              ? 0xffda41
+              : colors[k]
+      o.color.set(color).multiplyScalar(1.05 + Math.random() * 0.55)
     }
   }
+  const tint = new T.Color()
   const motes = new T.InstancedMesh(
     new T.OctahedronGeometry(1),
     new T.MeshBasicMaterial({ color: 0xffecaf }),
@@ -270,7 +323,7 @@ export function view(g: Game, canvas: HTMLCanvasElement) {
   motes.frustumCulled = false
   g.changed = (f, i) => {
     let [a, j] = land.get(f)!.refs[i]
-    a.setX(j, f.cut[i])
+    a.setXY(j, f.cut[i], g.p.settings.motion ? t : -10)
     a.needsUpdate = true
   }
   const butterfly = new T.InstancedMesh(
@@ -313,21 +366,31 @@ export function view(g: Game, canvas: HTMLCanvasElement) {
       s = g.p.settings,
       move = s.motion ? dt : 0
     t += move
-    cx += (r.x - Math.sin(r.a) * g.speed * 0.17 - cx) * (1 - Math.exp(-dt * 7))
-    cz += (r.z - Math.cos(r.a) * g.speed * 0.17 - cz) * (1 - Math.exp(-dt * 7))
+    const easing = 1 - Math.exp(-dt * 8.2)
+    const lead = Math.min(1.95, g.pace * (s.motion ? 0.33 : 0.13))
+    cx += (r.x - Math.sin(r.a) * lead - cx) * easing
+    cz += (r.z - Math.cos(r.a) * lead - cz) * easing
     cam.position.set(cx, 38, cz + 24)
     cam.lookAt(cx, 0, cz)
-    const night = Math.floor(r.seed / 24 + 1 + r.sec / 240) % 4,
-      light = [0.93, 1, 0.94, 0.71][night] * (g.sky === 1 ? 0.89 : 1)
+    const skyPhase = (r.seed / 24 + 1 + r.sec / 240) % 4
+    const night = Math.floor(skyPhase)
+    const twilight = T.MathUtils.smoothstep(skyPhase - night, 0.89, 1)
+    const brightness = [0.93, 1, 0.94, 0.71, 0.93]
+    const light =
+      T.MathUtils.lerp(brightness[night], brightness[night + 1], twilight) *
+      (g.sky === 1 ? 0.89 : 1)
+    const sunColors = [0xffefd2, 0xffefdb, 0xffae68, 0x91a6ff, 0xffefd2]
     sun.intensity = 2.15 * light
     sky.intensity = 1.78 * light
-    sun.color.set(
-      night === 3 ? 0x91a6ff : night === 2 || g.sky === 5 ? 0xffae68 : 0xffefdb,
-    )
+    sun.color
+      .set(sunColors[night])
+      .lerp(tint.set(sunColors[night + 1]), twilight)
+    if (g.sky === 5) sun.color.lerp(tint.set(0xffae68), 0.64)
+    const moon = night === 3 ? 1 - twilight : night === 2 ? twilight : 0
     uniforms.light.value.set(
       light,
       light * (g.sky === 5 ? 0.9 : 1),
-      night === 3 ? 0.99 : light * (g.sky === 5 ? 0.76 : 1),
+      T.MathUtils.lerp(light * (g.sky === 5 ? 0.76 : 1), 0.99, moon),
     )
     uniforms.shadows.value = +s.shadow
     uniforms.travel.value.set(-Math.sin(r.a), -Math.cos(r.a))
@@ -349,12 +412,20 @@ export function view(g: Game, canvas: HTMLCanvasElement) {
           tree.visible = false
           continue
         }
+        const radius = tree.userData.r
+        const dx = x + f.offsetX - r.x,
+          dz = z + f.offsetZ - r.z
+        const cover = Math.hypot(dx, (dz - 1.15 * radius) * 0.86)
+        const target = cover < 1.8 * radius + 0.52 ? 0.12 : 1
+        const size = s.motion
+          ? tree.scale.y + (target - tree.scale.y) * (1 - Math.exp(-dt * 12))
+          : target
+        tree.visible = true
+        tree.scale.set(0.65 + 0.35 * size, size, 0.65 + 0.35 * size)
         tree.position.x =
-          s.wind && s.motion ? 0.042 * Math.sin(t * 1.37 + z) : 0
-        tree.visible =
-          Math.abs(x + f.offsetX - r.x) > 1.54 ||
-          z + f.offsetZ - r.z < -0.4 ||
-          z + f.offsetZ - r.z > 3.6
+          x * (1 - tree.scale.x) +
+          (s.wind && s.motion ? 0.042 * Math.sin(t * 1.37 + z) : 0)
+        tree.position.z = z * (1 - tree.scale.z)
       }
       l.repair.forEach((o, i) => {
         const v = g.progress >= (i + 1) * 0.18 || g.p.decor[f.world] > i
@@ -362,20 +433,34 @@ export function view(g: Game, canvas: HTMLCanvasElement) {
         o.scale.y = v ? Math.min(1, o.scale.y + dt * 2) : 0.01
       })
     }
-    model.group.position.set(
-      r.x,
-      0.043 +
-        (s.motion
-          ? g.m >= 10
-            ? 0.08 + 0.05 * Math.sin(t * 5)
-            : g.speed * 0.0027 * Math.sin(g.rot * 2)
-          : 0),
-      r.z,
+    const acceleration = (g.pace - priorSpeed) / Math.max(0.01, dt)
+    priorSpeed = g.pace
+    lean +=
+      (clamp(g.turnRate * g.pace * 0.008, -0.104, 0.104) - lean) *
+      (1 - Math.exp(-dt * 11))
+    pitch +=
+      (clamp(-acceleration * 0.004, -0.056, 0.056) - pitch) *
+      (1 - Math.exp(-dt * 9))
+    const bounce =
+      g.m >= 10
+        ? 0.08 + 0.04 * Math.sin(t * 4)
+        : Math.min(g.pace, 4) * 0.0045 * Math.sin(r.dist * 7.4)
+    model.group.position.set(r.x, 0.05 + (s.motion ? bounce : 0), r.z)
+    model.group.rotation.set(
+      s.motion ? pitch : 0,
+      r.a,
+      s.motion ? lean : 0,
+      'YXZ',
     )
-    model.group.rotation.z =
-      s.motion && g.m === 6 ? 0.06 * Math.sin(g.rot) * g.load : 0
-    model.group.rotation.y = r.a
-    model.wheels.forEach((o) => (o.rotation.x -= g.speed * dt * 5))
+    model.group.scale.x = g.m === 11 ? g.width / model.width : 1
+    const distance = Math.max(0, r.dist - wheelTravel)
+    wheelTravel = r.dist
+    for (const wheel of model.wheels) {
+      wheel.rotation.order = 'YXZ'
+      wheel.rotation.y = wheel.userData.front ? g.turnRate * 0.038 : 0
+      wheel.rotation.x -= distance / wheel.userData.radius
+    }
+    model.fan.rotation.y = g.rot * 0.82
     model.blades.forEach((o, i) => (o.rotation.y = g.rot * (i ? -1 : 1)))
     shade.position.set(r.x + 0.08, 0.065, r.z + 0.05)
     shade.scale.set(g.width * 0.57, 0.65, 1)
@@ -385,42 +470,51 @@ export function view(g: Game, canvas: HTMLCanvasElement) {
     drone.visible = !!g.drone
     drone.position.set(X, 0.96 + Math.sin(t * 6) * 0.12, Z)
     drone.rotation.y = t * 6
-    if (g.speed > 0.16 && g.r.dist - track > 0.125) {
-      track = g.r.dist
+    if (s.particles && r.dist - track >= 0.085) {
+      const length = Math.min(0.38, r.dist - track + 0.025)
+      track = r.dist
+      const halfTrack = Math.abs(model.wheels[0].position.x)
       for (let side of [-1, 1]) {
+        const offset = side * halfTrack
         tmp.position.set(
-          r.x + Math.cos(r.a) * side * 0.45,
+          r.x + Math.cos(r.a) * offset + Math.sin(r.a) * 0.33,
           0.054,
-          r.z - Math.sin(r.a) * side * 0.45,
+          r.z - Math.sin(r.a) * offset + Math.cos(r.a) * 0.33,
         )
-        tmp.scale.setScalar(1)
+        tmp.scale.set(1, 1, length / 0.15)
         tmp.rotation.set(0, r.a, 0)
         tmp.updateMatrix()
-        tracks.setMatrixAt(
-          (Math.floor(track * 6) % 40) * 2 + (side > 0 ? 1 : 0),
-          tmp.matrix,
-        )
+        tracks.setMatrixAt(nextTrack, tmp.matrix)
+        nextTrack = (nextTrack + 1) % 80
+        tracks.count = Math.min(80, tracks.count + 1)
       }
-      tracks.count = 80
       tracks.instanceMatrix.needsUpdate = true
     }
     chips.visible = tracks.visible = s.particles
-    if (s.particles) {
-      particles.forEach((o, i) => {
-        if (o.life > 0) {
-          o.life -= dt
-          o.x += o.vx * dt
-          o.z += o.vz * dt
-          o.y += (o.vy -= 12 * dt) * dt
-          tmp.position.set(o.x, o.y, o.z)
-          tmp.scale.set(o.size * 0.57, o.size * 2, o.size * 0.4)
-          tmp.rotation.set(t * 11 + i, t * 7, i)
-        } else tmp.scale.setScalar(0)
-        tmp.updateMatrix()
-        chips.setMatrixAt(i, tmp.matrix)
-      })
+    let count = 0
+    for (const o of particles) {
+      if (o.life <= 0) continue
+      o.life -= dt
+      o.x += o.vx * dt
+      o.z += o.vz * dt
+      o.y += (o.vy -= 13.5 * dt) * dt
+      if (o.y < 0.06 || o.life <= 0) {
+        o.life = 0
+        continue
+      }
+      const scale = o.size * Math.min(1, o.life * 6)
+      tmp.position.set(o.x, o.y, o.z)
+      tmp.scale.set(scale * 0.64, scale * 1.9, scale * 0.46)
+      tmp.rotation.set(o.life * 14 + o.vx, t * 8 + o.vz, o.vx)
+      tmp.updateMatrix()
+      chips.setMatrixAt(count, tmp.matrix)
+      chips.setColorAt(count, o.color)
+      count++
+    }
+    chips.count = count
+    if (count) {
       chips.instanceMatrix.needsUpdate = true
-      if (chips.instanceColor) chips.instanceColor.needsUpdate = true
+      chips.instanceColor!.needsUpdate = true
     }
     motes.visible = s.particles && s.motion
     if (motes.visible) {

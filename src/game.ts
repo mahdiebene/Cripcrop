@@ -43,6 +43,7 @@ export const defaults = () => ({
     music: false,
     zoom: 1.18,
     sensitivity: 1,
+    assist: true,
     quality: 0,
     shadow: true,
     wind: true,
@@ -124,6 +125,8 @@ export class Game {
   adjacent = new Map<string, Field>()
   lastSave = -1
   speed = 0
+  turnRate = 0
+  pace = 0
   drag = 1
   idle = 0
   line = 0
@@ -137,6 +140,7 @@ export class Game {
   lastBoost = 0
   message = (s: string) => {}
   save = () => {}
+  paid = () => {}
   fx = (x: number, z: number, t: number) => {}
   changed = (f: Field, i: number) => {}
   rebuild = () => {}
@@ -266,8 +270,16 @@ export class Game {
     }
     this.r = r
     this.tip = ''
+    this.since = this.load = this.kind = 0
     this.adjacent.clear()
-    this.speed = this.turbo = this.line = this.idle = this.lastBoost = 0
+    this.pace =
+      this.turnRate =
+      this.speed =
+      this.turbo =
+      this.line =
+      this.idle =
+      this.lastBoost =
+        0
     this.drag = 1
     if (this.endless) this.stream()
     else
@@ -336,7 +348,8 @@ export class Game {
   recover() {
     this.r.x = this.r.cx * 32
     this.r.z = this.r.cz * 32 + this.field.start
-    this.speed = 0
+    this.pace = this.speed = 0
+    this.rebuild()
   }
   get failed() {
     const r = this.r
@@ -405,29 +418,47 @@ export class Game {
     return t && n < t ? n + '/' + t + ' ' + name + ' · 95%' : 'Mow 95%'
   }
   sell() {
+    if (this.r.bank >= 0.5) this.paid()
     income(this.p, this.r.bank)
     this.r.bag = this.r.bank = 0
   }
+  // Bounded substeps give sharp turns and grass resistance the same response
+  // on a 30 Hz handset as on a faster display.
+  advance(dt: number, x: number, z: number) {
+    const steps = Math.ceil(dt * 60)
+    for (let i = 0; i < steps; i++) {
+      const paid = this.r.done
+      this.update(dt / steps, x, z)
+      if (!paid && this.r.done) break
+    }
+  }
   update(dt: number, dx: number, dz: number) {
+    if (dt <= 0) return
     let { r, p, m, field: f } = this
     p.time += dt
     income(p, rate(p) * dt)
     this.since += dt
     this.load *= Math.exp(-dt * 9)
     if (this.failed) {
-      this.speed = 0
+      this.pace = this.turnRate = this.speed = 0
       return
     }
-    let push = Math.min(1, Math.hypot(dx, dz)),
-      turn = Math.atan2(-dx, -dz)
-    let delta = Math.atan2(Math.sin(turn - r.a), Math.cos(turn - r.a))
-    if (push > 0.05)
-      r.a +=
-        delta *
-        (1 -
-          Math.exp(
-            -dt * (m === 6 ? 32 : 11 + m * 0.28) * (1 + 0.15 * this.lv(4)),
-          ))
+    let push = Math.min(1, Math.hypot(dx, dz))
+    const target = Math.atan2(-dx, -dz)
+    const delta = push
+      ? Math.atan2(Math.sin(target - r.a), Math.cos(target - r.a))
+      : 0
+    const steering =
+      (m === 6 ? 34 : 14 + m * 0.32) *
+      (1 + 0.15 * this.lv(4)) *
+      (1 + 0.16 * Math.abs(delta))
+    const yaw = delta * (1 - Math.exp(-dt * steering))
+    r.a += yaw
+    this.turnRate +=
+      (clamp(yaw / dt, -9, 9) - this.turnRate) * (1 - Math.exp(-dt * 13))
+    // Brake into an about-face instead of drawing a wide loop into obstacles.
+    const pivot = Math.max(0, -Math.cos(delta))
+    push *= 1 - 0.92 * pivot
     if (push || r.dist) r.sec += dt
     let max =
       machines[m][2] *
@@ -435,13 +466,13 @@ export class Game {
       (this.turbo > 0 ? 1.45 : 1) *
       (this.kind === 7 && m === 2 ? 1.32 : 1)
     this.turbo -= dt
+    const response = push ? 10.5 + 0.2 * m + this.lv(5) * 1.7 + pivot * 31 : 20
     this.speed +=
-      ((max * push) / this.drag - this.speed) *
-      (1 - Math.exp(-dt * (push ? 8 + 0.18 * m + this.lv(5) * 1.5 : 15)))
+      ((max * push) / this.drag - this.speed) * (1 - Math.exp(-dt * response))
     this.drag = 1
     this.rot += dt * (3 + this.speed * 6) * (1 + this.lv(1) * 0.08)
     if (this.speed < 0.025) {
-      this.speed = 0
+      this.pace = this.speed = 0
       this.idle += dt
       if (this.idle > 0.45 && r.bag) this.sell()
     }
@@ -474,7 +505,13 @@ export class Game {
           this.rebuild()
         }
       }
-      let dest = f.slide(x - f.offsetX, z - f.offsetZ, !this.endless)
+      let dest = f.slide(
+        x - f.offsetX,
+        z - f.offsetZ,
+        !this.endless,
+        (sx * d) / steps,
+        (sz * d) / steps,
+      )
       x = dest.x + f.offsetX
       z = dest.z + f.offsetZ
       let moved = Math.hypot(x - r.x, z - r.z)
@@ -583,6 +620,7 @@ export class Game {
             r.found++
             income(p, cash * (id === 1 ? 550 : 125))
             if (id === 8) this.turbo = 9
+            this.paid()
             this.message(treasures[id] + ' found!')
             rare = true
           }
@@ -603,6 +641,7 @@ export class Game {
       if (this.drone && !(p.mode === 3 && p.trial === 4))
         mow(f, ...this.dronePos(), 0.49, true)
     }
+    this.pace = Math.min(this.speed, (r.dist - startDistance) / dt)
     if (hits) {
       if (Math.abs(Math.sin((this.heading - r.a) / 2)) > 0.08) {
         this.heading = r.a

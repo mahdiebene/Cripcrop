@@ -44,7 +44,11 @@ try {
     )
   const click = (a) =>
     page.evaluate((id) => {
-      let el = document.querySelector('[data-action="' + id + '"]')
+      let el = document.querySelector(
+        ':is(#hud:not([inert]),#overlay:not([hidden])) [data-action="' +
+          id +
+          '"]',
+      )
       if (!el) throw Error(id)
       el.click()
     }, a)
