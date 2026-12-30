@@ -3,6 +3,7 @@ import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeom
 import { machines, rng, worlds } from './data.ts'
 import type { Field } from './field.ts'
 import type { Game } from './game.ts'
+import { scenery } from './scenery.ts'
 const geos = [
   new T.BoxGeometry(),
   new T.IcosahedronGeometry(0.55, 1),
@@ -79,6 +80,7 @@ export function mower(g: Game) {
   const group = new T.Group(),
     chassis = new T.Group(),
     motor = new Build(),
+    bars = new Build(),
     wheels: T.Group[] = [],
     blades: T.Group[] = []
   let cab = m > 4 && m < 10,
@@ -153,14 +155,14 @@ export function mower(g: Game) {
     }
     p(4, cream, side * 0.29, 0.438, -0.385, 0.15, 0.09, 0.07)
     if (m < 5) {
-      p(2, steel, side * 0.315, 0.78, 0.99, 0.054, 1.56, 0.054, 0.98)
-      p(2, black, side * 0.315, 1.164, 1.596, 0.071, 0.22, 0.071, 0.98)
+      bars.put(2, steel, side * 0.315, 0.78, 0.99, 0.054, 1.56, 0.054, 0.98)
+      bars.put(2, black, side * 0.315, 1.164, 1.596, 0.071, 0.22, 0.071, 0.98)
     }
     if (g.lv(19)) p(3, steel, side * W * 0.445, 0.35, 0, 0.24, 0.25, 0.34)
   }
   if (m < 5) {
-    p(2, black, 0, 1.215, 1.65, 0.093, 0.71, 0.093, 0, 0, Math.PI / 2)
-    p(4, paint, 0, 1.224, 1.65, 0.35, 0.097, 0.096)
+    bars.put(2, black, 0, 1.215, 1.65, 0.093, 0.71, 0.093, 0, 0, Math.PI / 2)
+    bars.put(4, paint, 0, 1.224, 1.65, 0.35, 0.097, 0.096)
     const bin = 0.55 + g.lv(6) * 0.027
     p(4, 0x314550, 0, 0.398, 0.55, bin, 0.38, 0.44)
     p(4, black, 0, 0.59, 0.55, bin - 0.06, 0.03, 0.28)
@@ -279,11 +281,35 @@ export function mower(g: Game) {
     // Reinforced discharge chute, deck rivets and handle crossbar.
     p(4, dark, W * 0.44, 0.255, 0.08, 0.22, 0.186, 0.32, 0, -0.19, 0.22)
     p(4, paint, W * 0.43, 0.34, 0.08, 0.24, 0.08, 0.31, 0, -0.19, 0.22)
-    p(2, steel, 0, 0.94, 1.24, 0.038, 0.65, 0.038, 0, 0, Math.PI / 2)
+    bars.put(2, steel, 0, 0.94, 1.24, 0.038, 0.65, 0.038, 0, 0, Math.PI / 2)
     for (const side of [-1, 1]) {
       p(2, cream, side * 0.235, 0.55, 0.705, 0.041, 0.043, 0.041)
-      p(4, steel, side * 0.318, 1.087, 1.48, 0.074, 0.059, 0.055, 0.98)
+      bars.put(4, steel, side * 0.318, 1.087, 1.48, 0.074, 0.059, 0.055, 0.98)
     }
+  }
+  // Flex around the two brackets at the back of the deck. The collector
+  // stays rigidly attached to the frame rather than following the grip.
+  const handle = new T.Group()
+  if (m < 5) {
+    const grip = bars.group()
+    handle.position.set(0, 0.346, 0.342)
+    grip.position.copy(handle.position).multiplyScalar(-1)
+    handle.add(grip)
+    chassis.add(handle)
+    for (const side of [-1, 1])
+      p(
+        2,
+        steel,
+        side * 0.315,
+        0.346,
+        0.342,
+        0.12,
+        0.085,
+        0.12,
+        0,
+        0,
+        Math.PI / 2,
+      )
   }
   const fan = motor.group()
   fan.position.set(0, 0.89 * H, z)
@@ -311,7 +337,7 @@ export function mower(g: Game) {
   }
   chassis.add(b.group(), fan)
   group.add(chassis)
-  return { group, chassis, wheels, blades, fan, fill, roller, width: W }
+  return { group, chassis, wheels, blades, fan, fill, roller, handle, width: W }
 }
 // The helper hovers directly over its own cut radius. All four rotors
 // share a draw, including on the industrial and energy machines.
@@ -651,8 +677,10 @@ export function landscape(g: Game, f: Field) {
     }
   }
   const root = new T.Group(),
+    fixed = b.group(),
     shadows = s.group(true)
   root.position.set(f.offsetX, 0, f.offsetZ)
-  root.add(b.group(), shadows, ...trees, ...repair)
-  return { root, trees, repair, shadows }
+  root.add(fixed, shadows, ...trees, ...repair)
+  const cull = scenery(f.offsetX, f.offsetZ, fixed, shadows)
+  return { root, trees, repair, shadows, cull }
 }

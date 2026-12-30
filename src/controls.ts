@@ -71,6 +71,7 @@ export function controls(
     if (previous !== -1 && canvas.hasPointerCapture(previous))
       canvas.releasePointerCapture(previous)
     stick.classList.remove('held', 'aligned', 'near')
+    thumb.style.transform = ''
     driving()
   }
   function reset() {

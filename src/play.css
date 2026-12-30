@@ -282,6 +282,9 @@
     0 3px 8px #122d2026;
   transition: opacity 100ms;
 }
+#stick:not(.held) div {
+  transition: transform 110ms cubic-bezier(0.16, 0.84, 0.43, 1);
+}
 #stick.held {
   opacity: 0.82;
 }

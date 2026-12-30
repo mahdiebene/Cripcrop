@@ -10,6 +10,7 @@ import { ui } from './ui.ts'
 import { el } from './hud.ts'
 import { Music } from './music.ts'
 import { Sound } from './sound.ts'
+import { FramePacer } from './motion.ts'
 const canvas = document.querySelector('canvas')!
 if (
   !canvas.getContext('webgl2', {
@@ -27,6 +28,7 @@ const g = new Game(p),
   v = view(g, canvas),
   audio = new Sound(),
   stick = el('stick')
+const pacer = new FramePacer()
 const music = new Music()
 music.enabled = p.settings.music
 let last = performance.now(),
@@ -126,7 +128,7 @@ function tick(now: number) {
   // Cut idle rendering after the suspension and clippings settle. New input
   // bypasses the cap immediately, including the first frame after a pause.
   const resting = now - lastDrive > 2600
-  if ((p.settings.low || resting) && now - last < 32) return
+  if (!pacer.ready(now, p.settings.low || resting)) return
   const dt = Math.max(0, Math.min(0.1, (now - last) / 1000))
   last = now
   if (prevField !== g.field) {

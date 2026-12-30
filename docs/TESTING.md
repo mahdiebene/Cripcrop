@@ -4,6 +4,26 @@
 
 Use Node 24 and run `npm ci`, `npm run build` and `npm test`. To exercise the production page, leave `npm run preview` running in one terminal and use `npm run browser` in another with either the CHROME environment variable pointing at a Chromium executable or CDP pointing at an already running Chromium debugging endpoint. PREVIEW overrides the default http://127.0.0.1:4173/ URL. Run `npm run phone` with the same setup to exercise touch controls, installation and the JavaScript used in the Android app. Run `npm run playtest` against the same preview for held-input handoffs, end-of-job behavior, challenge retry, focus mode, rotation during a swipe and a selection of different gardens. The browser tests create isolated contexts and write captures under shots/. For the APK checks, see [the Android build instructions](../android/README.md).
 
+## Version 1.3.0
+
+The motion tests simulate the handle, hopper, cutter and displaced grass at 30, 60, 75, 90, 120, 144 and 165 Hz. They check that motion settles, reduced motion bypasses the springs, and the frame scheduler accepts about 300 callbacks from ten simulated seconds under the 30 Hz cap. These are timing tests, independent of GPU speed.
+
+The clipping test runs a sustained burst with the widest machine. It checks space for a find during the burst, bounded GPU updates, clearing the pool after a stop and two wheel trails during a pivot.
+
+The scenery test counts triangles submitted by the landscape objects for a fixed portrait camera at spawn, seed 96. It compares the same geometry with and without the new visibility filter. It excludes the mower, turf and particle layers.
+
+| Garden | Previous triangles | Current triangles | Draws before and after |
+| --- | ---: | ---: | ---: |
+| Clover Cottage | 74,252 | 35,176 | 13 |
+| Koi Courtyard | 161,308 | 36,508 | 11 |
+| Snowcap Hamlet | 172,868 | 33,064 | 25 |
+| Prism Basin | 240,152 | 30,604 | 9 |
+| Evergreen Frontier | 307,872 | 31,220 | 15 |
+
+For each test garden the camera moves between the center, edge and corner, switches aspect ratio, and revisits the start. The test checks that each visible prop retains its transform and color, including at a nonzero world offset. Repeating an identical view triggers no new instance uploads. The counts do not predict FPS on a particular phone.
+
+Android build 5 passed v2 and v3 signature checks. The archive check compared all 12 packaged game files with the production web build and verified the 15-file site ZIP.
+
 ## Version 1.2.0
 
 | Check | Result |

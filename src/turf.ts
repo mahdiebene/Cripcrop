@@ -5,6 +5,8 @@ import type { Field } from './field.ts'
 export const uniforms = {
   shadows: { value: 1 },
   travel: { value: new T.Vector2() },
+  wake: { value: new T.Vector3() },
+  helper: { value: new T.Vector3() },
   clock: { value: 0 },
   elapsed: { value: 0 },
   wind: { value: 1 },
@@ -26,7 +28,7 @@ attribute float shadowWeight;
 uniform float shadows;
 uniform vec2 travel;
 uniform float clock,elapsed,wind,scan,contrast,detail,protectedBeds;
-uniform vec3 deck,light;
+uniform vec3 deck,light,wake,helper;
 varying vec3 shade;
 varying vec3 blossom;
 void main(){
@@ -45,20 +47,29 @@ void main(){
  if(state>0.){
    // Each clump spreads into a short overlapping fan with a few standing
    // ends. A narrow wash of pale green settles behind the deck.
-   float fresh=1.-smoothstep(.06,.86,age);
+   float fresh=1.-smoothstep(.08+seed*.08,1.12,age);
+   // The tips fold forwards, spread across the cut and then settle. Age
+   // is the precise simulation contact time, including low-FPS substeps.
+   float fold=1.-smoothstep(.0,.094+.058*seed,age);
+   float settle=1.-smoothstep(.06,.31,age);
    float lay=state-2.;
    c=mix(vec3(.386,.738,.307),vec3(.74,.95,.44),contrast);
    c*=1.+.088*lay+.023*grain+.032*(seed-.5);
-   c+=vec3(.17,.158,.041)*fresh;
+   c+=vec3(.143,.145,.063)*fresh;
+   c=mix(c,tint*.87,fold*.62);
    if(blade==7.){
      float tip=abs(y);
-     pos+=vec2(position.x*.027+tip*(seed-.5)*.111, .048*y+.12*(seed-.5));
-     height=.037+tip*(.041+.045*fresh);
-     c*=.951+tip*.139;
+     pos+=vec2(position.x*.036+tip*(seed-.5)*.13, .059*y+.14*(seed-.5));
+     pos+=tip*(travel*.088*settle+vec2(.034,-.018)*lay);
+     height=.037+tip*(.041+.063*fresh+.066*fold);
+     c*=.903+tip*.245;
    }else{
      float angle=(blade+position.x*.5)*(6.283185/detail)+seed;
-     pos+=vec2(cos(angle),sin(angle))*(1.-y)*.252;
-     height=.024+.010*seed;
+     vec2 ray=vec2(cos(angle),sin(angle));
+     pos+=ray*((1.-y)*.252*(1.-.53*fold)+fold*.069*y);
+     pos+=travel*.14*y*fold;
+     height=.024+.010*seed+y*fold*(.17+.096*seed);
+     c+=vec3(.109,.123,.048)*fold*y;
      c*=.989+.018*y;
    }
    y=1.;
@@ -70,12 +81,33 @@ void main(){
      gl_Position=vec4(0.,0.,2.,1.);
      return;
    }
-   float wave=sin(world.x*1.25+clock*1.76+world.y*.7+seed*.61)*wind;
+   float phase=world.x*1.25+clock*1.76+world.y*.7+seed*.61;
+   float wave=sin(phase)*wind;
    vec2 away=world-deck.xy;
    float radius=length(away);
-   float bend=1.-smoothstep(deck.z*.84,deck.z+.57,radius);
-   vec2 press=(travel*.183+away/max(.15,radius)*.095)*bend;
-   vec2 drift=press+vec2(.071,.025)*wave;
+   float bend=1.-smoothstep(deck.z*.79,deck.z+.6,radius);
+   vec2 outward=away/max(.15,radius);
+   vec2 press=(travel*.166+outward*.122)*bend;
+   // Tufts brushed by the shoulder of the mower lean out and recoil.
+   // Sample a lagging point along the actual path, including slide and turn.
+   if (wake.z>.002 && radius<deck.z+3.){
+     vec2 behind=world-wake.xy;
+     float d=length(behind);
+     float edge=1.-smoothstep(deck.z-.04,deck.z+.54,d);
+     float brush=wake.z*edge*(1.-bend);
+     float rebound=smoothstep(.14,.54,d-deck.z);
+     press+=behind/max(d,.15)*brush*(.225-.397*rebound);
+     bend=max(bend,brush*.68);
+   }
+   if(helper.z>.5){
+     vec2 offset=world-helper.xy;
+     float distanceToHub=length(offset);
+     float blast=1.-smoothstep(.38,.97,distanceToHub);
+     press+=offset/max(.12,distanceToHub)*blast*.195;
+     bend=max(bend,blast*.76);
+   }
+   float flex=kind==9.?.5:kind==6.?.8:kind==5.?1.17:1.;
+   vec2 drift=press+vec2(.071,.025)*wave*flex;
    float rise=smoothstep(.0,.96,age-seed*.26);
    height=(.34+.227*seed)*rise;
    if(kind==1.||kind==6.)height*=1.46;
@@ -89,7 +121,8 @@ void main(){
      blossom=vec3(corner,scanned?2.:1.);
      c*=.88+.12*seed;
      float petal=scanned?.158+.024*sin(clock*4.):.064+.037*seed+.035*protectedBeds;
-     pos+=drift+vec2(corner.x,-corner.y)*petal*rise;
+     pos+=drift*rise+vec2(corner.x,-corner.y)*petal*rise;
+     height*=1.-.045*abs(wave);
      height=height*1.09+.034*corner.y*rise;
      y=1.;
    }else{
@@ -97,7 +130,7 @@ void main(){
      vec2 ray=vec2(cos(angle),sin(angle));
      float variation=fract(seed*33.+blade*.21);
      pos+=ray*(.035+.09*variation);
-     pos+=vec2(position.x*.087,0.)+y*(ray*.084+drift);
+     pos+=vec2(position.x*.087,0.)+y*(ray*.084+drift)*rise;
      height*=.86+.24*variation;
      c*=.44+.52*y+.17*seed+.055*grain+.038*wave;
      c*=1.-.17*bend;

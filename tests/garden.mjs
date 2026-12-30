@@ -74,6 +74,39 @@ g.fx(1, 1, 1, true)
 effects.update(1 / 60, 0.55, 0.37)
 assert.equal(chips.count, 0)
 g.p.settings.motion = true
+const sprayer = new Game()
+sprayer.pace = 6
+sprayer.p.machine = 11
+const sprayScene = new T.Scene()
+const spray = mowingEffects(sprayScene, sprayer)
+const [leaves, paths] = sprayScene.children
+let maximum = 0
+for (let frame = 0; frame < 240; frame++) {
+  sprayer.p.time += 1 / 60
+  for (let i = 0; i < 18; i++) sprayer.fx(0, 7, i % 12)
+  spray.update(1 / 60, 0.6, 0.4)
+  maximum = Math.max(maximum, leaves.count)
+  assert(leaves.count <= 164, 'keep room for rare finds')
+  assert(leaves.instanceMatrix.updateRanges.length === 1)
+  assert(leaves.instanceMatrix.updateRanges[0].count === leaves.count * 16)
+}
+assert(maximum > 60)
+const previous = leaves.count
+sprayer.fx(0, 7, 4, true)
+spray.update(0, 0.6, 0.4)
+assert.equal(
+  leaves.count,
+  previous + 8,
+  'find is visible even at peak cutting load',
+)
+sprayer.r.a = Math.PI / 4
+spray.update(1 / 60, 0.6, 0.4)
+assert.equal(paths.count, 2, 'the wheels must leave tracks on a pivot')
+for (let frame = 0; frame < 60; frame++) spray.update(1 / 60, 0.6, 0.4)
+assert.equal(leaves.count, 0)
+console.log(
+  'Sustained clipping spray, finds under load and pivot tracks passed',
+)
 const air = new T.Scene()
 const cam = new T.OrthographicCamera(-5, 5, 10, -10)
 const draw = nature(air, g)

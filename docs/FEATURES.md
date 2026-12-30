@@ -1,5 +1,8 @@
 # Feature checklist
 
+- [x] Grass folds under the cutter, brushed tufts spring back along a turn and the helper drone pushes down nearby blades.
+- [x] Articulated push mower handles, cutter spin-down, gradual hopper unloading and clipping spray with separate space for finds.
+- [x] Scenery visibility checks by tile, a 30 Hz frame budget while idle or saving battery, and immediate release of the idle cap on new input.
 - [x] Compact progress meter, optional hidden counters, shortcuts that fade while driving and payouts that let the player keep mowing.
 - [x] Drag from shortcuts, smooth camera lead based on actual movement, separate wheel and chassis animation, moving reel and rising hopper contents.
 - [x] Wind-blown flowers, grass that unfolds as it regrows, fading curved tracks, pooled leaf clippings, pond ripples and a hovering helper drone.

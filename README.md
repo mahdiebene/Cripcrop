@@ -6,6 +6,10 @@ A mobile-first grass cutting game built in TypeScript, Three.js and Web Audio. P
 
 <img src="docs/garden.png" alt="Opening garden" width="225"> <img src="docs/trail.png" alt="Turning through the flower patch" width="225"> <img src="docs/focus.png" alt="Mowing with the counters hidden" width="225">
 
+## Version 1.3.0
+
+Grass bends along a turn and springs back at the edge of the cut. Clippings tumble from the chute and settle behind the wheels. Push mower handles flex, the fan coasts when you stop, and the collector empties gradually. This update keeps the existing drive speed, steering and saves.
+
 ## On your phone
 
 - **Home screen** — Open the [web game](https://cripcrop.vercel.app/) and tap **Pause → Install game**. Use the install prompt when offered, or Chrome's **⋮ → Add to Home screen → Install** or **Create shortcut**. On iPhone, use Safari's **Share → Add to Home Screen**. Load once online to cache the game.
@@ -58,7 +62,7 @@ A versioned localStorage save holds packed grass directions, seeds, stats, setti
 
 - src/data.ts holds progression, upgrade values, vegetation and the regional route.
 - src/game.ts and src/field.ts handle deterministic field generation, spatial queries, steering, goals and earnings.
-- src/render.ts and src/models.ts manage the scene, lighting, mower and garden props.
+- src/render.ts and src/models.ts manage the scene, lighting, mower and garden props. src/scenery.ts groups distant props so the GPU can skip them.
 - src/turf.ts, src/effects.ts and src/nature.ts draw the instanced grass, clippings, tracks and ambient details. Camera and suspension smoothing live in src/motion.ts.
 - src/hud.ts and src/play.css manage the on-field controls, progress meter and optional focus setting.
 - src/controls.ts handles the thumbstick and keyboard. src/overview.ts draws the field map and src/phone.ts manages fullscreen and installation.

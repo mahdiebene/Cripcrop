@@ -1,6 +1,12 @@
 import * as T from 'three'
 import { mower, landscape, helperDrone } from './models.ts'
-import { FollowCamera, Suspension, motionEnabled } from './motion.ts'
+import {
+  FollowCamera,
+  Suspension,
+  motionEnabled,
+  GrassWake,
+  Linkage,
+} from './motion.ts'
 import { clamp } from './data.ts'
 import { mowingEffects } from './effects.ts'
 import { nature } from './nature.ts'
@@ -26,13 +32,19 @@ export function view(g: Game, canvas: HTMLCanvasElement) {
     sky = new T.HemisphereLight(0xfffcf2, 0xc8edff, 1.72)
   sun.position.set(-5, 10, 4)
   scene.add(sun, sky)
+  const frustum = new T.Frustum()
+  const projection = new T.Matrix4()
+  const cullCenter = new T.Vector2(Infinity, Infinity)
   const follow = new FollowCamera()
+  const wake = new GrassWake()
+  const linkage = new Linkage()
+  // Keep GPU timestamps relative to this page even with an old save.
+  const origin = g.p.time
   const roll = new Suspension(),
     pitch = new Suspension()
   let model: ReturnType<typeof mower>,
     land = new Map<Field, ReturnType<typeof build>>(),
     t = 0,
-    elapsed = 0,
     auto = 1.35,
     last = '',
     heading = g.r.a,
@@ -47,6 +59,7 @@ export function view(g: Game, canvas: HTMLCanvasElement) {
     return { ...l, ...a }
   }
   function rebuild() {
+    cullCenter.x = Infinity
     const active = g.endless ? [...g.adjacent.values()] : [g.field]
     for (let [f, l] of land)
       if (!active.includes(f)) {
@@ -61,6 +74,8 @@ export function view(g: Game, canvas: HTMLCanvasElement) {
       Math.hypot(follow.x - g.r.x, follow.z - g.r.z) > 8
     ) {
       follow.reset(g.r.x, g.r.z)
+      wake.reset(g.r.x, g.r.z)
+      linkage.reset(g.r.bag / g.capacity)
       previousRun = g.r
       wheelTravel = g.r.dist
       roll.reset()
@@ -90,6 +105,7 @@ export function view(g: Game, canvas: HTMLCanvasElement) {
     ].join()
     if (key === machineKey) return
     machineKey = key
+    linkage.reset(g.r.bag / g.capacity)
     effects.reset()
     if (model) release(model.group)
     model = mower(g)
@@ -124,7 +140,9 @@ export function view(g: Game, canvas: HTMLCanvasElement) {
   scene.add(shade, drone.root, droneShadow)
   const tint = new T.Color()
   g.changed = (f, i) => {
-    land.get(f)!.changed(i, motionEnabled(g.p.settings.motion) ? elapsed : -10)
+    land
+      .get(f)!
+      .changed(i, motionEnabled(g.p.settings.motion) ? g.p.time - origin : -10)
   }
   const mist = new T.Fog(0xfff6ec, 36, 67)
   g.rebuild = rebuild
@@ -151,19 +169,34 @@ export function view(g: Game, canvas: HTMLCanvasElement) {
     cam.left = -(cam.right = w * unit * 0.5)
     cam.bottom = -(cam.top = h * unit * 0.5)
     cam.updateProjectionMatrix()
+    cullCenter.x = Infinity
   }
   function frame(dt: number) {
     resize()
     const r = g.r,
       s = g.p.settings,
       animate = motionEnabled(s.motion)
-    elapsed += dt
+    wake.step(r.x, r.z, dt, animate)
     if (animate) t += dt
     follow.step(r.x, r.z, dt, animate)
     const cx = follow.x,
       cz = follow.z
     cam.position.set(cx, 38, cz + 24)
     cam.lookAt(cx, 0, cz)
+    // Pad every plane by more than the distance the fixed-angle camera
+    // can move before the next visibility update, including diagonal motion.
+    if (Math.hypot(cx - cullCenter.x, cz - cullCenter.y) >= 1) {
+      cullCenter.set(cx, cz)
+      cam.updateMatrixWorld()
+      frustum.setFromProjectionMatrix(
+        projection.multiplyMatrices(
+          cam.projectionMatrix,
+          cam.matrixWorldInverse,
+        ),
+      )
+      for (const plane of frustum.planes) plane.constant += 1.15
+      for (const l of land.values()) l.cull(frustum)
+    }
     const skyPhase = (r.seed / 24 + 1 + r.sec / 240) % 4
     const night = Math.floor(skyPhase)
     const twilight = T.MathUtils.smoothstep(skyPhase - night, 0.89, 1)
@@ -189,7 +222,9 @@ export function view(g: Game, canvas: HTMLCanvasElement) {
     uniforms.travel.value.set(-Math.sin(r.a) * flow, -Math.cos(r.a) * flow)
     uniforms.deck.value.set(r.x, r.z, g.width / 2)
     uniforms.clock.value = t
-    uniforms.elapsed.value = elapsed
+    uniforms.elapsed.value = g.p.time - origin
+    uniforms.wake.value.set(wake.x, wake.z, wake.strength)
+    uniforms.helper.value.z = 0
     uniforms.wind.value = s.wind && animate ? (g.sky === 3 ? 2 : 1) : 0
     uniforms.scan.value = g.lv(22) || +(g.p.mode === 3 && g.p.trial === 3)
     uniforms.protectedBeds.value = +(g.p.mode === 3 && g.p.trial === 4)
@@ -270,12 +305,27 @@ export function view(g: Game, canvas: HTMLCanvasElement) {
     }
     model.roller.rotation.x -= distance / 0.087
     const fraction = Math.min(r.bag / g.capacity, 1)
-    model.fill.visible = fraction > 0.03
-    model.fill.scale.set(1, 0.2 + fraction, 0.25 + 0.75 * fraction)
-    if (animate) {
-      model.fan.rotation.y = g.rot * 0.67
-      model.blades.forEach((o, i) => (o.rotation.y = g.rot * (i ? -1 : 1)))
-    }
+    linkage.step(
+      dt,
+      g.pace,
+      acceleration,
+      g.turnRate,
+      g.load,
+      fraction,
+      1 + g.lv(1) * 0.08,
+      animate,
+    )
+    const fill = linkage.contents.value
+    model.fill.visible = fill > 0.008
+    model.fill.scale.set(
+      Math.min(1, fill * 16),
+      0.19 + fill,
+      0.25 + 0.75 * fill,
+    )
+    model.handle.rotation.set(linkage.pitch.value, linkage.yaw.value, 0)
+    model.fan.rotation.y = linkage.phase
+    for (let i = 0; i < model.blades.length; i++)
+      model.blades[i].rotation.y = linkage.phase * (i % 2 ? -2 : 2)
     shade.position.set(r.x + 0.07, 0.047, r.z + 0.085)
     shade.scale.set(g.width * 0.73, g.m < 5 ? 0.86 : 1.06, 1)
     shade.rotation.z = r.a
@@ -284,6 +334,7 @@ export function view(g: Game, canvas: HTMLCanvasElement) {
     droneShadow.visible = drone.root.visible && s.shadow
     if (drone.root.visible) {
       const [X, Z] = g.dronePos()
+      uniforms.helper.value.set(X, Z, animate ? 1 : 0)
       drone.root.position.set(X, 0.94 + Math.sin(t * 4) * 0.086, Z)
       drone.root.rotation.set(
         animate ? -g.pace * 0.016 : 0,
