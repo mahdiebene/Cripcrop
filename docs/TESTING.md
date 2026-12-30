@@ -2,7 +2,30 @@
 
 ## Reproduce
 
-Use Node 24 and run `npm ci`, `npm run build` and `npm test`. To exercise the production page, leave `npm run preview` running in one terminal and use `npm run browser` in another with either the CHROME environment variable pointing at a Chromium executable or CDP pointing at an already running Chromium debugging endpoint. PREVIEW overrides the default http://127.0.0.1:4173/ URL. Run `npm run phone` with the same setup to exercise touch controls, installation and the JavaScript used in the Android app. Run `npm run playtest` against the same preview for held-input handoffs, end-of-job behavior, challenge retry, focus mode, rotation during a swipe and a selection of different gardens. The browser tests create isolated contexts and write captures under shots/. For the APK checks, see [the Android build instructions](../android/README.md).
+Use Node 24 and run `npm ci`, `npm run build` and `npm test`. To exercise the production page, leave `npm run preview` running in one terminal and use `npm run browser` in another with either the CHROME environment variable pointing at a Chromium executable or CDP pointing at an already running Chromium debugging endpoint. PREVIEW overrides the default http://127.0.0.1:4173/ URL. Run `npm run phone` with the same setup to exercise touch controls, installation and the JavaScript used in the Android app. Run `npm run playtest` against the same preview for held-input handoffs, end-of-job behavior, challenge retry, focus mode, rotation during a swipe and a selection of different gardens. Run `npm run fleet` to capture idle and turning views of all twelve mowers. Set `FLEET=0,7,11` for a subset. The browser tests create isolated contexts and write captures under shots/. For the APK checks, see [the Android build instructions](../android/README.md).
+
+The service worker test needs an older release with a different JavaScript bundle. After building the new game, run these commands from the project root with the same Chromium setup.
+
+```sh
+work=$(mktemp -d)
+git show v1.3.0:release/Cripcrop.zip > "$work/site.zip"
+python3 -m zipfile -e "$work/site.zip" "$work/site"
+PREVIOUS_SITE="$work/site" npm run test:update
+```
+
+## Version 1.4.0
+
+Chromium 159 ran the production build with software WebGL on the Termux host. The screen checks passed at 360 × 800, 393 × 873, 412 × 915, 800 × 360, 915 × 412, 1280 × 720 and 1920 × 1080. Touch cutting, menu navigation, refresh and offline reload passed.
+
+An update during a navigation originally left the old page without its script. The worker now keeps the current release and one complete predecessor. In the regression test, a failed install left version 1.3.0 active. A complete retry removed an abandoned cache, preserved an unrelated cache and served both script versions with the network disabled. The new game reopened the exact cut map, position, heading, distance and cash. The test continued from 52 to 92 cut clumps while still offline.
+
+The browser fleet test starts with all mowers owned and uses the garage to switch between them. It captures a stationary frame and a 450 ms diagonal start at 412 × 750. All 12 advanced and cut fresh grass. Frame stepping in that test controls simulated time and does not measure device FPS.
+
+The mechanical tests cover all 12 mowers with stock and fully extended decks. They check wheel travel and steering through a turn, the reel's rotation, moving parts through a full revolution, and tire positions while the Nova Flux heads extend and retract. Each powered machine runs through 600 frames at each width without replacing its instance buffers. The wildlife tests cover takeoff, landing, alignment with posts on six even and odd widths, restarting a garden and the 72-instance pond limit.
+
+A second production build matched the packaged game and the web assets byte for byte, apart from the generated worker timestamp. The campaign simulation reached job 140 and completed all eight trial checks. Six ten-minute simulation blocks used 9.08–9.13 MB of Node heap after forced collections in this run. This excludes graphics and browser memory.
+
+Android build 6 passed v2 and v3 signature verification using the existing certificate. The archive check matched all 12 embedded files to the web build and verified the 15-file site ZIP.
 
 ## Version 1.3.0
 
@@ -70,4 +93,4 @@ In the 1.2.0 steering simulation the first affordable upgrade appeared at 43.3 s
 - Grass, water and shadow details are stylized. Machine families share components and some regions reuse props. Resistance slows an underpowered machine instead of requiring a hard unlock. The business simulates crew routes through passive rates.
 - The offline cache requires a successful initial load. Storage is local to each browser or app. Very long endless exploration can eventually fill storage, and private browsing may discard saves. Export periodically.
 - No bundled music track was available for this build. The settings screen supports importing a local audio file for background playback.
-- Automated play sessions ran against the local production preview. Web installation UI and prompts depend on the browser and device.
+- Automated play sessions used the local production build and the public Vercel site. Web installation UI and prompts depend on the browser and device.

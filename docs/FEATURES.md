@@ -1,5 +1,7 @@
 # Feature checklist
 
+- [x] Distinct moving parts on all 12 mowers, wheel-driven reel, retracting cutter heads and separate tire paths during turns.
+- [x] Fence birds that take off and return to their posts, and koi that swim in garden ponds. Low graphics, battery saver and reduced motion turn off wildlife.
 - [x] Grass folds under the cutter, brushed tufts spring back along a turn and the helper drone pushes down nearby blades.
 - [x] Articulated push mower handles, cutter spin-down, gradual hopper unloading and clipping spray with separate space for finds.
 - [x] Scenery visibility checks by tile, a 30 Hz frame budget while idle or saving battery, and immediate release of the idle cap on new input.
@@ -23,6 +25,7 @@
 - [x] Five graphics choices, battery saver, effects toggles, contrast, handedness, FPS and navigation assist.
 - [x] Web Audio effects, vibration on supported devices and a device-local music player.
 - [x] Versioned saves, backup recovery, manual export and import, fullscreen control next to Pause at rest, keyboard shortcut and an installable web game with home-screen instructions.
+- [x] Offline updates keep the preceding build available for requests from tabs that were still loading. Interrupted installs discard the incomplete cache.
 - [x] Signed standalone Android APK with packaged offline assets, fullscreen preference and document picker integration. See [Android](../android/README.md).
 - [ ] Bundled original background score. Sound generated a clip but its files could not be imported into the project.
 - [ ] Physical Android performance, installation and extended human playtesting. See TESTING.md.

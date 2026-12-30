@@ -8,7 +8,7 @@ import { rng, worlds } from '../src/data.ts'
 mkdirSync('shots', { recursive: true })
 Math.random = rng(42424)
 const browser = process.env.CDP
-  ? await chromium.connectOverCDP(process.env.CDP)
+  ? await chromium.connectOverCDP(process.env.CDP, { timeout: 120000 })
   : await chromium.launch({
       executablePath: process.env.CHROME,
       args: ['--enable-unsafe-swiftshader'],

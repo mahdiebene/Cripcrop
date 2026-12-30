@@ -6,14 +6,26 @@ A mobile-first grass cutting game built in TypeScript, Three.js and Web Audio. P
 
 <img src="docs/garden.png" alt="Opening garden" width="225"> <img src="docs/trail.png" alt="Turning through the flower patch" width="225"> <img src="docs/focus.png" alt="Mowing with the counters hidden" width="225">
 
-## Version 1.3.0
+## Version 1.4.0
+
+Each machine has working parts you can see as you mow. The Sunday Reel turns with its wheels. The steering wheel and lap bars follow your turns, and the Nova Flux extends just its cutting heads. Birds lift off as you approach the fence and return when you move away. Look for koi in Kingfisher Bend, Koi Courtyard and Mango Cay.
 
 Grass bends along a turn and springs back at the edge of the cut. Clippings tumble from the chute and settle behind the wheels. Push mower handles flex, the fan coasts when you stop, and the collector empties gradually. This update keeps the existing drive speed, steering and saves.
+
+<details>
+<summary>Three mowers taking the same turn</summary>
+<p>
+<img src="docs/pivot.png" alt="Pivot Z tilting its two steering bars" width="225">
+<img src="docs/widewing.png" alt="Widewing turning its roof fan and deck pulleys" width="225">
+<img src="docs/flux.png" alt="Nova Flux extending its cutting heads" width="225">
+</p>
+</details>
 
 ## On your phone
 
 - **Home screen** — Open the [web game](https://cripcrop.vercel.app/) and tap **Pause → Install game**. Use the install prompt when offered, or Chrome's **⋮ → Add to Home screen → Install** or **Create shortcut**. On iPhone, use Safari's **Share → Add to Home Screen**. Load once online to cache the game.
 - **Android APK** — Download from the same menu and open the APK on Android 8 or later with a current WebGL 2 WebView. The app includes the game for offline play from first launch. See [Android builds](android/README.md) for requirements, checksums and signing.
+- **Updating** — Open the game online, let the download finish, then reopen it. On Android, install the latest signed APK over the previous version to keep app data.
 - **Save transfer** — The app and browser keep separate saves. Use **Pause → Settings → Export save** in the old copy and **Import save** in the new one.
 - **Fullscreen** — While stopped, tap the expand icon beside Pause, use the Pause menu or press **F** in a browser that supports fullscreen. Installed web apps can launch directly in fullscreen. The Android app remembers your choice.
 
@@ -62,11 +74,11 @@ A versioned localStorage save holds packed grass directions, seeds, stats, setti
 
 - src/data.ts holds progression, upgrade values, vegetation and the regional route.
 - src/game.ts and src/field.ts handle deterministic field generation, spatial queries, steering, goals and earnings.
-- src/render.ts and src/models.ts manage the scene, lighting, mower and garden props. src/scenery.ts groups distant props so the GPU can skip them.
-- src/turf.ts, src/effects.ts and src/nature.ts draw the instanced grass, clippings, tracks and ambient details. Camera and suspension smoothing live in src/motion.ts.
+- src/render.ts and src/models.ts manage the scene, lighting, mower and garden props. src/mechanisms.ts animates machine parts and src/scenery.ts groups distant props so the GPU can skip them.
+- src/turf.ts, src/effects.ts, src/nature.ts and src/wildlife.ts draw the instanced grass, clippings, tracks and ambient details. Camera and suspension smoothing live in src/motion.ts.
 - src/hud.ts and src/play.css manage the on-field controls, progress meter and optional focus setting.
 - src/controls.ts handles the thumbstick and keyboard. src/overview.ts draws the field map and src/phone.ts manages fullscreen and installation.
 - src/main.ts, src/ui.ts, src/save.ts, src/sound.ts and src/music.ts handle the browser, input, menus, persistence and audio.
-- cache.mjs generates the app icons and offline asset list.
+- cache.mjs generates the icons and asset list. worker.js installs offline builds and handles updates while a game is open.
 
 See [testing and limits](docs/TESTING.md), [feature checklist](docs/FEATURES.md) and [attribution](docs/ASSETS.md).

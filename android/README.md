@@ -31,10 +31,10 @@ The build script packages the current dist files, compiles the activity and sign
 
 The archive script compares the web and Android payloads, verifies the offline cache list and writes release/Cripcrop.zip. It prints both checksums. Update the version and APK checksum below before committing a release.
 
-## Version 1.3.0
+## Version 1.4.0
 
-- Package ID `com.mahdiebene.cripcrop`, version code 5, min SDK 26, target SDK 35
-- APK SHA-256 `2aaf0b10b2e7163f207b1d471106b4c0ea5ea2ceb81cd8420a1861f930c75d24`
+- Package ID `com.mahdiebene.cripcrop`, version code 6, min SDK 26, target SDK 35
+- APK SHA-256 `03b1da45aa3cc34a8e2e684ad225dcdec085dfba4df3bd8b75e6053e9377160c`
 - Signing certificate SHA-256 `ad408b765c5ea3e7265646516b5142ce209c86f426f84adfea6d47b0d6a48bc5`
 
 See Android's guides to [loading local WebView content](https://developer.android.com/develop/ui/views/layout/webapps/load-local-content) and [verifying APK signatures](https://developer.android.com/tools/apksigner).

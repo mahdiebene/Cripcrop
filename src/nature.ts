@@ -1,6 +1,7 @@
 import * as T from 'three'
 import type { Game } from './game.ts'
 import type { Field } from './field.ts'
+import { songbirds, pondFish } from './wildlife.ts'
 
 // Wrap outside the camera's view so the wind moves pollen and rain through
 // the world. Moving the camera no longer drags the weather along with it.
@@ -35,6 +36,8 @@ export function nature(scene: T.Scene, game: Game) {
     layer.instanceMatrix.setUsage(T.DynamicDrawUsage)
     scene.add(layer)
   }
+  const birds = songbirds(scene, game)
+  const koi = pondFish(scene)
   for (let i = 0; i < 6; i++) {
     const color = new T.Color([0xff8895, 0xffd342, 0x5aeefe][i % 3])
     wings.setColorAt(i * 3, color)
@@ -125,6 +128,8 @@ export function nature(scene: T.Scene, game: Game) {
         z = o.z + f.offsetZ
       if (Math.abs(x - cx) > w / 2 + o.r || Math.abs(z - cz) > h / 2 + o.r)
         continue
+      if (f.world === 6 || f.world === 7 || f.world === 3)
+        koi.swim(t, x, z, o.r)
       for (let i = 0; i < 2; i++) {
         if (ripples.count === 24) return
         const u =
@@ -158,12 +163,15 @@ export function nature(scene: T.Scene, game: Game) {
     ripples.visible = animate && !budget
     const w = Math.max(cam.right * 2 + 3, 15),
       h = Math.max(cam.top * 2.37 + 4, 22)
+    birds(t, cx, cz, w, h, animate && !budget)
+    koi.reset()
     if (motes.visible) air(t, cx, cz, w, h, budget)
     if (ripples.visible) {
       ripples.count = 0
       if (game.endless)
         for (const f of game.adjacent.values()) water(f, t, cx, cz, w, h)
       else water(game.field, t, cx, cz, w, h)
+      koi.finish()
       ripples.visible = ripples.count > 0
       if (ripples.visible) {
         ripples.instanceMatrix.needsUpdate = true

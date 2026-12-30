@@ -292,18 +292,11 @@ export function view(g: Game, canvas: HTMLCanvasElement) {
     model.group.rotation.y = r.a
     model.chassis.position.y = animate ? bounce : 0
     model.chassis.rotation.set(animate ? tilt : 0, 0, animate ? lean : 0)
-    model.group.scale.x = g.m === 11 ? g.width / model.width : 1
     const distance = Math.max(0, r.dist - wheelTravel)
     const yaw = r.a - heading
     heading = r.a
     wheelTravel = r.dist
-    for (const wheel of model.wheels) {
-      const travel = distance + wheel.position.x * yaw
-      wheel.rotation.order = 'YXZ'
-      wheel.rotation.y = wheel.userData.front ? g.turnRate * 0.048 : 0
-      wheel.rotation.x -= travel / wheel.userData.radius
-    }
-    model.roller.rotation.x -= distance / 0.087
+    model.drive(distance, yaw, g.turnRate, g.width)
     const fraction = Math.min(r.bag / g.capacity, 1)
     linkage.step(
       dt,
@@ -324,6 +317,13 @@ export function view(g: Game, canvas: HTMLCanvasElement) {
     )
     model.handle.rotation.set(linkage.pitch.value, linkage.yaw.value, 0)
     model.fan.rotation.y = linkage.phase
+    if (model.parts)
+      model.parts.pose(
+        linkage.phase,
+        animate ? g.turnRate : 0,
+        animate ? g.load : 0,
+        animate ? t : 0,
+      )
     for (let i = 0; i < model.blades.length; i++)
       model.blades[i].rotation.y = linkage.phase * (i % 2 ? -2 : 2)
     shade.position.set(r.x + 0.07, 0.047, r.z + 0.085)
@@ -346,7 +346,7 @@ export function view(g: Game, canvas: HTMLCanvasElement) {
       droneShadow.position.set(X + 0.09, 0.044, Z + 0.06)
     }
     const rearWheel = model.wheels[1].position
-    effects.update(dt, Math.abs(rearWheel.x) * model.group.scale.x, rearWheel.z)
+    effects.update(dt, Math.abs(rearWheel.x), rearWheel.z)
     atmosphere(t, cx, cz, cam, animate)
     scene.fog = g.sky === 4 ? mist : null
     gl.render(scene, cam)

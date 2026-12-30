@@ -6,7 +6,7 @@ import { mkdirSync } from 'node:fs'
 mkdirSync('shots', { recursive: true })
 
 const browser = process.env.CDP
-  ? await chromium.connectOverCDP(process.env.CDP)
+  ? await chromium.connectOverCDP(process.env.CDP, { timeout: 120000 })
   : await chromium.launch({
       executablePath: process.env.CHROME,
       args: ['--enable-unsafe-swiftshader'],

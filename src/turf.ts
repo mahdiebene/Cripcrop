@@ -87,7 +87,7 @@ void main(){
    float radius=length(away);
    float bend=1.-smoothstep(deck.z*.79,deck.z+.6,radius);
    vec2 outward=away/max(.15,radius);
-   vec2 press=(travel*.166+outward*.122)*bend;
+   vec2 press=(travel*.166+outward*(.034+.088*wake.z))*bend;
    // Tufts brushed by the shoulder of the mower lean out and recoil.
    // Sample a lagging point along the actual path, including slide and turn.
    if (wake.z>.002 && radius<deck.z+3.){
@@ -130,8 +130,14 @@ void main(){
      vec2 ray=vec2(cos(angle),sin(angle));
      float variation=fract(seed*33.+blade*.21);
      pos+=ray*(.035+.09*variation);
-     pos+=vec2(position.x*.087,0.)+y*(ray*.084+drift)*rise;
      height*=.86+.24*variation;
+     // Keep the silhouette when a blade bends into the fixed 38:24
+     // camera angle. Guide excess lean sideways, leaving its root planted.
+     vec2 tip=(ray*.084+drift)*rise;
+     float excess=max(0.,tip.y-(height*.63-.13*rise));
+     tip.y-=excess;
+     tip.x+=ray.x*excess*.62;
+     pos+=vec2(position.x*.087,0.)+y*tip;
      c*=.44+.52*y+.17*seed+.055*grain+.038*wave;
      c*=1.-.17*bend;
      c+=vec3(.107,.057,.016)*y;

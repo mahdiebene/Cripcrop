@@ -1,14 +1,16 @@
 {
   "name": "cripcrop",
-  "version": "1.3.0",
+  "version": "1.4.0",
   "private": true,
   "type": "module",
   "scripts": {
     "dev": "vite --host 0.0.0.0",
     "build": "tsc --noEmit && vite build && node cache.mjs",
     "preview": "vite preview --host 0.0.0.0",
-    "test": "node --experimental-strip-types tests/steering.mjs && node --experimental-strip-types tests/motion.mjs && node --experimental-strip-types tests/garden.mjs && node --experimental-strip-types tests/scenery.mjs && node --experimental-strip-types tests/sim.mjs && node --expose-gc --experimental-strip-types tests/extended.mjs",
+    "test": "node --experimental-strip-types tests/steering.mjs && node --experimental-strip-types tests/motion.mjs && node --experimental-strip-types tests/garden.mjs && node --experimental-strip-types tests/scenery.mjs && node --experimental-strip-types tests/mechanics.mjs && node --experimental-strip-types tests/sim.mjs && node --expose-gc --experimental-strip-types tests/extended.mjs",
     "browser": "node tests/browser.mjs",
+    "test:update": "node tests/update.mjs",
+    "fleet": "node --experimental-strip-types tests/fleet.mjs",
     "playtest": "node --experimental-strip-types tests/flow.mjs && node --experimental-strip-types tests/scenes.mjs",
     "phone": "node tests/phone.mjs && node tests/android.mjs",
     "predev": "node cache.mjs --icons"

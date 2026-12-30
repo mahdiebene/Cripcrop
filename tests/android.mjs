@@ -5,7 +5,7 @@ import { chromium } from 'playwright-core'
 import { existsSync } from 'node:fs'
 import { resolve } from 'node:path'
 const browser = process.env.CDP
-  ? await chromium.connectOverCDP(process.env.CDP)
+  ? await chromium.connectOverCDP(process.env.CDP, { timeout: 120000 })
   : await chromium.launch({
       executablePath: process.env.CHROME,
       args: ['--enable-unsafe-swiftshader'],

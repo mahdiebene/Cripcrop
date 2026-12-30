@@ -58,9 +58,8 @@ fs.writeFileSync(
   'dist/sw.js',
   `
 const version='cripcrop-${Date.now()}'
-self.oninstall=e=>e.waitUntil(caches.open(version).then(c=>c.addAll(${JSON.stringify(paths)})).then(()=>self.skipWaiting()))
-self.onactivate=e=>e.waitUntil(caches.keys().then(keys=>Promise.all(keys.filter(k=>k.startsWith('cripcrop-')&&k!==version).map(k=>caches.delete(k)))).then(()=>clients.claim()))
-self.onfetch=e=>{if(e.request.method==='GET'&&new URL(e.request.url).origin===location.origin&&!new URL(e.request.url).pathname.endsWith('.apk'))e.respondWith(caches.open(version).then(async c=>(await c.match(e.request,{ignoreSearch:true}))||fetch(e.request)))}
+const files=${JSON.stringify(paths)}
+${fs.readFileSync(new URL('./worker.js', import.meta.url), 'utf8')}
 `,
 )
 // A separate native download, excluded from both the precache and APK assets.

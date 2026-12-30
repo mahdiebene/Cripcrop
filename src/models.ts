@@ -4,6 +4,7 @@ import { machines, rng, worlds } from './data.ts'
 import type { Field } from './field.ts'
 import type { Game } from './game.ts'
 import { scenery } from './scenery.ts'
+import { mechanism } from './mechanisms.ts'
 const geos = [
   new T.BoxGeometry(),
   new T.IcosahedronGeometry(0.55, 1),
@@ -81,20 +82,23 @@ export function mower(g: Game) {
     chassis = new T.Group(),
     motor = new Build(),
     bars = new Build(),
+    deck = new T.Group(),
+    shell = m === 11 ? new Build() : b,
+    panel = shell.put,
     wheels: T.Group[] = [],
     blades: T.Group[] = []
   let cab = m > 4 && m < 10,
     bot = m >= 10,
     H = cab ? 1.4 : 1
-  p(4, dark, 0, 0.19, 0, W * 0.95, 0.22, 0.92)
-  p(4, paint, 0, 0.31, 0, W * 0.91, 0.22, 0.88)
-  p(4, cream, 0, 0.368, -0.42, W * 0.68, 0.05, 0.038)
+  panel(4, dark, 0, 0.19, 0, W * 0.95, 0.22, 0.92)
+  panel(4, paint, 0, 0.31, 0, W * 0.91, 0.22, 0.88)
+  panel(4, cream, 0, 0.368, -0.42, W * 0.68, 0.05, 0.038)
   const decks = m === 9 ? 3 : m >= 4 || g.lv(20) ? 2 : 1
   for (let j = 0; j < decks; j++) {
     let x = W * ((j + 0.5) / decks - 0.5),
       w = W / decks
-    p(2, dark, x, 0.17, -0.05, w, 0.15, w * 0.8)
-    p(2, paint, x, 0.258, -0.05, w * 0.97, 0.09, w * 0.78)
+    panel(2, dark, x, 0.17, -0.05, w, 0.15, w * 0.8)
+    panel(2, paint, x, 0.258, -0.05, w * 0.97, 0.09, w * 0.78)
     let spin = new Build()
     for (let k = 0; k < 3 + (m % 3); k++)
       spin.put(
@@ -111,7 +115,7 @@ export function mower(g: Game) {
       )
     let s = spin.group()
     s.position.set(x, 0.11, -0.065)
-    chassis.add(s)
+    deck.add(s)
     blades.push(s)
   }
   for (let side of [-1, 1]) {
@@ -158,7 +162,7 @@ export function mower(g: Game) {
       bars.put(2, steel, side * 0.315, 0.78, 0.99, 0.054, 1.56, 0.054, 0.98)
       bars.put(2, black, side * 0.315, 1.164, 1.596, 0.071, 0.22, 0.071, 0.98)
     }
-    if (g.lv(19)) p(3, steel, side * W * 0.445, 0.35, 0, 0.24, 0.25, 0.34)
+    if (g.lv(19)) panel(3, steel, side * W * 0.445, 0.35, 0, 0.24, 0.25, 0.34)
   }
   if (m < 5) {
     bars.put(2, black, 0, 1.215, 1.65, 0.093, 0.71, 0.093, 0, 0, Math.PI / 2)
@@ -180,7 +184,23 @@ export function mower(g: Game) {
     if (m >= 7)
       for (let s of [-1, 1])
         p(0, dark, s * 0.47, 1.215, 0.62, 0.076, 1.59, 0.08)
-    if (m === 7 || m === 9) p(4, paint, 0, 2, 0.29, 1.27, 0.13, 1.1)
+    if (m === 7 || m === 9) {
+      p(4, dark, 0, 1.94, 0.29, 1.3, 0.091, 1.13)
+      p(4, paint, 0, 2, 0.29, 1.27, 0.13, 1.1)
+      for (const side of [-1, 1]) {
+        p(4, cream, side * 0.469, 2.061, -0.166, 0.18, 0.076, 0.113)
+        p(4, dark, side * 0.564, 2.064, 0.32, 0.036, 0.032, 0.76)
+      }
+      if (m === 9) {
+        p(2, steel, 0, 2.074, 0.31, 0.72, 0.041, 0.72)
+        p(2, dark, 0, 2.094, 0.31, 0.65, 0.043, 0.65)
+      } else {
+        for (let j = -1; j <= 1; j++)
+          p(4, dark, 0, 2.073, 0.44 + j * 0.105, 0.49, 0.02, 0.06)
+        p(2, black, 0.395, 2.107, 0.57, 0.253, 0.083, 0.253)
+        p(2, 0xff9322, 0.395, 2.21, 0.57, 0.194, 0.164, 0.194)
+      }
+    }
   }
   let z = cab ? -0.48 : -0.05
   p(4, black, 0, 0.518, z, 0.605 * H, 0.35 * H, 0.58 * H)
@@ -219,41 +239,51 @@ export function mower(g: Game) {
       )
   p(2, steel, 0.346, 0.62 * H, z + 0.14, 0.084, 0.35 * H, 0.084)
   p(2, dark, 0.346, 0.795 * H, z + 0.14, 0.102, 0.035, 0.102)
-  if (bot || g.lv(22)) p(1, 0x5eedff, 0, 0.99, 0.305, 0.255, 0.255, 0.255)
-  if (g.lv(25)) p(4, steel, 0, 0.25, -0.6, W * 0.7, 0.18, 0.32)
+  if (m === 10) {
+    p(4, black, 0, 0.997, 0.28, 0.651, 0.135, 0.188)
+    p(4, 0x207e9b, 0, 1.062, 0.28, 0.54, 0.018, 0.061)
+  } else if (bot || g.lv(22))
+    p(1, 0x5eedff, 0, 0.99, 0.305, 0.255, 0.255, 0.255)
+  if (g.lv(25)) panel(4, steel, 0, 0.25, -0.6, W * 0.7, 0.18, 0.32)
   if (g.mastery >= 3) p(3, 0xffc522, 0, 0.99, z, 0.2, 0.3, 0.2)
   const roller = new T.Group()
   if (m === 0) {
-    // Ribbed reel rolls independently of the spinning cutter.
+    // Segments follow a helix between the two end plates. The reel turns
+    // by ground distance, independently of the motor cooling fan.
     const reel = new Build()
-    reel.put(2, dark, 0, 0, 0, 0.153, 0.87, 0.153, 0, 0, Math.PI / 2)
-    for (let i = 0; i < 5; i++) {
-      const angle = (2 * Math.PI * i) / 5
-      reel.put(
-        0,
-        steel,
-        0,
-        Math.sin(angle) * 0.074,
-        Math.cos(angle) * 0.074,
-        0.83,
-        0.035,
-        0.031,
-        -angle,
-      )
+    const shaft = W * 0.74
+    reel.put(2, dark, 0, 0, 0, 0.122, shaft, 0.122, 0, 0, Math.PI / 2)
+    for (let k = 0; k < 3; k++) {
+      for (let i = 0; i < 8; i++) {
+        const a = (k * Math.PI * 2) / 3 + 0.26 * i
+        reel.put(
+          0,
+          k === 0 ? cream : steel,
+          shaft * ((i + 0.5) / 8 - 0.5),
+          Math.sin(a) * 0.083,
+          Math.cos(a) * 0.083,
+          shaft * 0.139,
+          0.031,
+          0.034,
+          -a,
+          0,
+          Math.atan((0.083 * 0.26 * 8) / shaft),
+        )
+      }
     }
     roller.add(reel.group())
-    roller.position.set(0, 0.21, -0.527)
+    roller.position.set(0, 0.213, -0.572)
     chassis.add(roller)
     for (const side of [-1, 1])
       p(
         2,
         paint,
-        side * 0.431,
-        0.21,
-        -0.527,
-        0.185,
+        side * shaft * 0.5,
+        0.213,
+        -0.572,
+        0.212,
         0.04,
-        0.185,
+        0.212,
         0,
         0,
         Math.PI / 2,
@@ -268,12 +298,35 @@ export function mower(g: Game) {
       p(4, steel, i * 0.18, 0.239, -0.52, 0.074, 0.117, 0.43, 0.38)
   if (m === 4 || m === 9)
     for (let i of [-1, 1]) p(2, dark, i * W * 0.312, 0.437, 0, 0.42, 0.19, 0.42)
-  if (m === 6)
-    for (let i of [-1, 1])
-      p(2, steel, i * 0.38, 1.01, 0.15, 0.063, 0.76, 0.063, -0.17)
-  if (m === 11)
+  if (m === 8) {
+    for (const side of [-1, 1]) {
+      const span = W * 0.5 - 0.62
+      p(
+        2,
+        dark,
+        side * (0.54 + span * 0.5),
+        0.295,
+        -0.548,
+        0.238,
+        span,
+        0.238,
+        0,
+        0,
+        Math.PI / 2,
+      )
+      p(4, paint, side * (W * 0.5 - 0.072), 0.296, -0.56, 0.09, 0.34, 0.36)
+    }
+  }
+  if (m === 11) {
+    for (const side of [-1, 1]) {
+      const x = side * W * 0.305
+      panel(2, 0x392e68, x, 0.417, 0.036, 0.59, 0.078, 0.59)
+      panel(2, 0x52becb, x, 0.453, 0.036, 0.314, 0.041, 0.314)
+      panel(5, 0x9fffff, x, 0.51, 0.036, 0.217, 0.137, 0.217)
+    }
     for (let i = -3; i <= 3; i++)
-      p(5, 0x72ffff, i * 0.534, 0.45, -0.34, 0.2, 0.18, 0.32)
+      panel(5, 0x72ffff, i * W * 0.108, 0.45, -0.34, 0.2, 0.18, 0.32)
+  }
   if (g.lv(17))
     for (let s of [-1, 1])
       p(4, 0xfa4242, s * 0.37, 0.396, -0.49, 0.098, 0.156, 0.244)
@@ -335,9 +388,35 @@ export function mower(g: Game) {
     fill.position.set(0, 0.605, 0.554)
     chassis.add(fill)
   }
-  chassis.add(b.group(), fan)
+  const parts = mechanism(m, W)
+  if (parts) (m === 11 ? deck : chassis).add(parts.mesh)
+  if (shell !== b) deck.add(shell.group())
+  chassis.add(b.group(), fan, deck)
   group.add(chassis)
-  return { group, chassis, wheels, blades, fan, fill, roller, handle, width: W }
+  return {
+    group,
+    chassis,
+    wheels,
+    blades,
+    fan,
+    fill,
+    roller,
+    handle,
+    width: W,
+    deck,
+    parts,
+    drive(distance: number, yaw: number, steer: number, width: number) {
+      // Only the cutting heads extend. Keep tires and sensor housing rigid.
+      if (m === 11) deck.scale.x = width / W
+      for (const wheel of wheels) {
+        const travel = distance + wheel.position.x * yaw
+        wheel.rotation.order = 'YXZ'
+        wheel.rotation.y = wheel.userData.front ? steer * 0.048 : 0
+        wheel.rotation.x -= travel / wheel.userData.radius
+      }
+      roller.rotation.x -= distance / 0.098
+    },
+  }
 }
 // The helper hovers directly over its own cut radius. All four rotors
 // share a draw, including on the industrial and energy machines.
