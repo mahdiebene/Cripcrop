@@ -128,6 +128,40 @@ export class Game {
   turnRate = 0
   private reversing = false
   pace = 0
+  leftWing = 0
+  rightWing = 0
+  contact = (
+    x: number,
+    z: number,
+    nx: number,
+    nz: number,
+    kind: string,
+    force: number,
+  ) => {}
+  private lastBump = -10
+  private touching = false
+  updateWings() {
+    const { field: f, r } = this
+    const span = this.width / 2
+    const ux = Math.cos(r.a),
+      uz = -Math.sin(r.a)
+    this.rightWing = f.wing(
+      r.x - f.offsetX,
+      r.z - f.offsetZ,
+      ux,
+      uz,
+      span,
+      !this.endless,
+    )
+    this.leftWing = f.wing(
+      r.x - f.offsetX,
+      r.z - f.offsetZ,
+      -ux,
+      -uz,
+      span,
+      !this.endless,
+    )
+  }
   drag = 1
   idle = 0
   line = 0
@@ -177,11 +211,11 @@ export class Game {
   get mastery() {
     return Math.min(10, Math.floor(Math.sqrt(this.p.xp[this.m] / 12000)))
   }
-  key(i: number) {
-    return i < 10 ? this.m + '-' + i : '' + i
+  key(i: number, machine = this.m) {
+    return i < 10 ? machine + '-' + i : '' + i
   }
-  lv(i: number) {
-    return this.p.levels[this.key(i)] || 0
+  lv(i: number, machine = this.m) {
+    return this.p.levels[this.key(i, machine)] || 0
   }
   cap(i: number) {
     return i === 9 ? 5 : i < 10 ? 4 + Math.floor(this.m / 2) : i < 17 ? 5 : 1
@@ -211,16 +245,20 @@ export class Game {
       this.p.owned.push(i)
     }
     this.p.machine = i
+    this.updateWings()
     this.save()
     return true
   }
   get width() {
+    return this.widthAt(this.m, this.rot)
+  }
+  widthAt(m: number, phase = 0) {
     return (
-      machines[this.m][1] * (1 + 0.08 * this.lv(0)) +
+      machines[m][1] * (1 + 0.08 * this.lv(0, m)) +
       0.4 * this.lv(19) +
       0.65 * this.lv(23) +
-      (this.m === 9 ? 0.36 : 0) +
-      (this.m === 11 ? 0.3 * Math.sin(this.rot * 0.35) : 0)
+      (m === 9 ? 0.36 : 0) +
+      (m === 11 ? 0.3 * Math.sin(phase * 0.35) : 0)
     )
   }
   get power() {
@@ -269,6 +307,7 @@ export class Game {
     this.r = r
     this.reversing = false
     this.since = this.load = this.kind = 0
+    this.touching = false
     this.adjacent.clear()
     this.pace =
       this.turnRate =
@@ -290,6 +329,7 @@ export class Game {
         r.map,
         this.sky === 2,
       )
+    this.updateWings()
     this.rebuild()
   }
   stream() {
@@ -516,6 +556,34 @@ export class Game {
         (sx * d) / steps,
         (sz * d) / steps,
       )
+      const sxWall = dest.x + f.offsetX - x,
+        szWall = dest.z + f.offsetZ - z
+      const hit = Math.hypot(sxWall, szWall)
+      if (
+        hit > 0.00001 &&
+        !this.touching &&
+        p.time - this.lastBump > 0.275 &&
+        this.speed > 0.32
+      ) {
+        const near = f
+          .near(dest.x, dest.z)
+          .find((o) => Math.hypot(o.x - dest.x, o.z - dest.z) < o.r + 0.543)
+        const nx = near ? (dest.x - near.x) / (near.r + 0.535) : sxWall / hit
+        const nz = near ? (dest.z - near.z) / (near.r + 0.535) : szWall / hit
+        const force = Math.max(0, -(sx * nx + sz * nz)) * this.speed
+        if (force > 0.39) {
+          this.lastBump = p.time
+          this.contact(
+            near ? near.x + f.offsetX : x - nx * 0.48,
+            near ? near.z + f.offsetZ : z - nz * 0.48,
+            nx,
+            nz,
+            near?.type ?? 'fence',
+            force,
+          )
+        }
+      }
+      this.touching = hit > 0.00001
       x = dest.x + f.offsetX
       z = dest.z + f.offsetZ
       let moved = Math.hypot(x - r.x, z - r.z)
@@ -531,6 +599,7 @@ export class Game {
       }
       r.x = x
       r.z = z
+      this.updateWings()
       const radius = this.width * 0.5,
         pick =
           0.18 * this.lv(7) + this.lv(17) + Math.min(0.35, r.combo * 0.00025)
@@ -547,7 +616,22 @@ export class Game {
           return
         field.visit(ox, oz, rad + pick, (cell, ds) => {
           const { t, i } = cell
-          if (ds > rad * rad && cell.loot < 0) return
+          if (cell.loot < 0) {
+            if (ds > rad * rad) return
+            // Sweep the physical deck, including retracted side sections.
+            // A wider mower extends sideways, never metres ahead of its nose.
+            if (!drone && rad > 0.69) {
+              const across = (cell.x - ox) * -sz + (cell.z - oz) * sx
+              const along = (cell.x - ox) * sx + (cell.z - oz) * sz
+              const reach = across < 0 ? this.leftWing : this.rightWing
+              const depth = Math.min(0.78, rad, reach)
+              const edge = Math.max(
+                0,
+                Math.abs(across) - Math.max(0, reach - depth),
+              )
+              if (edge * edge + along * along > depth * depth) return
+            }
+          }
           field.cut[i] = lay
           field.left--
           field.dirty = true

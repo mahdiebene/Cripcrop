@@ -119,6 +119,7 @@ let prevField: typeof g.field | undefined
 function tick(now: number) {
   requestAnimationFrame(tick)
   if (asleep || menu.paused()) {
+    if (!asleep) menu.preview(now)
     last = now
     return
   }

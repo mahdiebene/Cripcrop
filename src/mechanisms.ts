@@ -39,7 +39,14 @@ export function mechanism(m: number, width: number) {
     if (!started) mesh.setColorAt(count, shade.set(color))
     count++
   }
-  function pose(spin: number, turn: number, load: number, time: number) {
+  function pose(
+    spin: number,
+    turn: number,
+    load: number,
+    time: number,
+    spread = width,
+    offset = 0,
+  ) {
     count = 0
     const steer = Math.max(-1, Math.min(1, turn * 0.21))
     switch (m) {
@@ -50,7 +57,7 @@ export function mechanism(m: number, width: number) {
           put(
             k === 0 ? 0x60ffbd : rim,
             0,
-            0.837,
+            0.89,
             -0.04 + k * 0.126,
             0.318,
             0.031,
@@ -115,7 +122,7 @@ export function mechanism(m: number, width: number) {
         }
         // Counter-rotating pulleys and the bright timing mark on each cap.
         for (let side = -1; side <= 1; side += 2) {
-          const x = side * width * 0.312
+          const x = side * spread * 0.312 + offset
           const a = side * spin
           put(rim, x, 0.549, 0, 0.323, 0.026, 0.073, 0, a)
           put(
@@ -206,10 +213,10 @@ export function mechanism(m: number, width: number) {
             const a = spin + (k * 2 * Math.PI) / 5
             put(
               k === 0 ? amber : rim,
-              side * (0.54 + span * 0.5),
+              (side * (0.54 + span * 0.5) * spread) / width + offset,
               0.295 + 0.135 * Math.cos(a),
               -0.548 + 0.135 * Math.sin(a),
-              span,
+              (span * spread) / width,
               0.049,
               0.073,
               a,
@@ -227,13 +234,13 @@ export function mechanism(m: number, width: number) {
       case 11: {
         // Orbiting conductors sit on the two extending cutter heads.
         for (let side = -1; side <= 1; side += 2) {
-          const x = side * width * 0.305
+          const x = side * width * 0.344
           for (let k = 0; k < 3; k++) {
             const a = side * spin + (k * 2 * Math.PI) / 3
             put(
               k === 0 ? ivory : ice,
               x + 0.211 * Math.cos(a),
-              0.488,
+              0.572,
               0.036 - 0.211 * Math.sin(a),
               0.075,
               0.045,

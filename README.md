@@ -4,13 +4,13 @@
 
 A mobile-first grass cutting game built in TypeScript, Three.js and Web Audio. Play in a WebGL 2 browser. All game code, fonts, equipment models, vegetation and sound effects run locally.
 
-<img src="docs/garden.png" alt="Opening garden" width="225"> <img src="docs/trail.png" alt="Turning through the flower patch" width="225"> <img src="docs/focus.png" alt="Mowing with the counters hidden" width="225">
+<img src="docs/garden.png" alt="The new orchard" width="225"> <img src="docs/garage.png" alt="A turntable and the mower collection" width="225"> <img src="docs/trail.png" alt="Sunday Reel throwing clippings through a turn" width="225">
 
-## Version 1.4.0
+## Version 1.5.0
 
-Each machine has working parts you can see as you mow. The Sunday Reel turns with its wheels. The steering wheel and lap bars follow your turns, and the Nova Flux extends just its cutting heads. Birds lift off as you approach the fence and return when you move away. Look for koi in Kingfisher Bend, Koi Courtyard and Mango Cay.
+Open **Pause → Garage** and tap any of the twelve machines. Drag across the preview to turn the mower or drag up and down to look under the hood line. Inspecting a machine is free. Use the separate Buy or Equip button to change your ride.
 
-Grass bends along a turn and springs back at the edge of the cut. Clippings tumble from the chute and settle behind the wheels. Push mower handles flex, the fan coasts when you stop, and the collector empties gradually. This update keeps the existing drive speed, steering and saves.
+The mowers now have curved metalwork, treaded tires, inset lights and moving parts you can see from the field. Watch the outer deck pull in beside a rock, the wheels turn along a tree bed and the grass fan out at the blade. Trees drop leaves on impact, ponds splash and a small opening in the crown keeps the mower visible. The closer camera uses the existing zoom setting. Travel speeds and steering rates stay the same.
 
 <details>
 <summary>Three mowers taking the same turn</summary>
@@ -74,6 +74,8 @@ A versioned localStorage save holds packed grass directions, seeds, stats, setti
 
 - src/data.ts holds progression, upgrade values, vegetation and the regional route.
 - src/game.ts and src/field.ts handle deterministic field generation, spatial queries, steering, goals and earnings.
+- src/garage.ts runs the interactive turntable and draws collection thumbnails with a shared preview renderer.
+- src/shapes.ts supplies the curved panels and foliage. src/grove.ts builds the trees. src/contact.ts and src/driveEffects.ts animate collisions and the moving deck.
 - src/render.ts and src/models.ts manage the scene, lighting, mower and garden props. src/mechanisms.ts animates machine parts and src/scenery.ts groups distant props so the GPU can skip them.
 - src/turf.ts, src/effects.ts, src/nature.ts and src/wildlife.ts draw the instanced grass, clippings, tracks and ambient details. Camera and suspension smoothing live in src/motion.ts.
 - src/hud.ts and src/play.css manage the on-field controls, progress meter and optional focus setting.

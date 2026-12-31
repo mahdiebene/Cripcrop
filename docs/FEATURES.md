@@ -1,5 +1,10 @@
 # Feature checklist
 
+- [x] Garage turntable for all twelve mowers, including unowned machines. Drag to rotate or tilt, browse model thumbnails and inspect stats with installed upgrades.
+- [x] Contoured bodywork, new wheels and hubs, working cutting heads, exhaust puffs on selected gas models and an animated cutting edge. Floating models leave short light trails beneath their rotors.
+- [x] Wide decks retract around obstacles. The cut follows the mower heading and the available span on each side.
+- [x] Orchard, blossom, tropical and snow-covered trees with moving branches, planted bases, a clear camera sightline and leaf bursts. The suspension reacts to collisions, while the front wheels follow the slide.
+
 - [x] Distinct moving parts on all 12 mowers, wheel-driven reel, retracting cutter heads and separate tire paths during turns.
 - [x] Fence birds that take off and return to their posts, and koi that swim in garden ponds. Low graphics, battery saver and reduced motion turn off wildlife.
 - [x] Grass folds under the cutter, brushed tufts spring back along a turn and the helper drone pushes down nearby blades.

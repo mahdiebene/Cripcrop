@@ -5,6 +5,7 @@ import type { Field } from './field.ts'
 export const uniforms = {
   shadows: { value: 1 },
   travel: { value: new T.Vector2() },
+  axle: { value: new T.Vector4(0, 0, 1, 0) },
   wake: { value: new T.Vector3() },
   helper: { value: new T.Vector3() },
   clock: { value: 0 },
@@ -27,6 +28,7 @@ attribute vec2 cutInfo;
 attribute float shadowWeight;
 uniform float shadows;
 uniform vec2 travel;
+uniform vec4 axle;
 uniform float clock,elapsed,wind,scan,contrast,detail,protectedBeds;
 uniform vec3 deck,light,wake,helper;
 varying vec3 shade;
@@ -47,15 +49,16 @@ void main(){
  if(state>0.){
    // Each clump spreads into a short overlapping fan with a few standing
    // ends. A narrow wash of pale green settles behind the deck.
-   float fresh=1.-smoothstep(.08+seed*.08,1.12,age);
+   float fresh=1.-smoothstep(.12+seed*.12,1.32,age);
    // The tips fold forwards, spread across the cut and then settle. Age
    // is the precise simulation contact time, including low-FPS substeps.
-   float fold=1.-smoothstep(.0,.094+.058*seed,age);
+   float fold=1.-smoothstep(.0,.107+.073*seed,age);
    float settle=1.-smoothstep(.06,.31,age);
    float lay=state-2.;
-   c=mix(vec3(.386,.738,.307),vec3(.74,.95,.44),contrast);
-   c*=1.+.088*lay+.023*grain+.032*(seed-.5);
-   c+=vec3(.143,.145,.063)*fresh;
+   c=mix(vec3(.36,.731,.314),vec3(.74,.95,.44),contrast);
+   float comb=sin(base.x*28.+base.y*.95+grain*.5);
+   c*=1.+.099*lay+.028*grain+.025*(seed-.5)+.024*comb;
+   c+=vec3(.241,.19,.075)*fresh;
    c=mix(c,tint*.87,fold*.62);
    if(blade==7.){
      float tip=abs(y);
@@ -82,21 +85,34 @@ void main(){
      return;
    }
    float phase=world.x*1.25+clock*1.76+world.y*.7+seed*.61;
-   float wave=sin(phase)*wind;
+   float wave=(.78*sin(phase)+.39*sin(phase*1.61+world.y*.97+clock*.81))*wind;
    vec2 away=world-deck.xy;
-   float radius=length(away);
-   float bend=1.-smoothstep(deck.z*.79,deck.z+.6,radius);
-   vec2 outward=away/max(.15,radius);
-   vec2 press=(travel*.166+outward*(.034+.088*wake.z))*bend;
+   float across=dot(away,axle.zw);
+   float fore=dot(away,axle.wz*vec2(1.,-1.));
+   vec2 closest=axle.zw*clamp(across,min(0.,deck.z-axle.x),max(0.,axle.y-deck.z));
+   vec2 edgeVector=away-closest;
+   float radius=length(edgeVector);
+   float bend=1.-smoothstep(deck.z*.72,deck.z+.57,radius);
+   vec2 outward=edgeVector/max(.115,radius);
+   // The nose parts stems before contact. Side tufts are pulled by the
+   // spinning blades, then pushed out by the edge of the cutting skirt.
+   float motion=min(1.,length(travel));
+   float wash=motion*(1.-smoothstep(deck.z+.04,deck.z+.94,radius));
+   float curl=sin(clock*17.+seed*6.+across*4.);
+   vec2 press=(travel*.193+outward*(.056+.186*motion))*bend;
+   press+=wash*(axle.zw*(.167*clamp(across*3.,-1.,1.)+.073*curl)-travel*(.098+.044*curl));
+   float body=1.-smoothstep(.43,.85,abs(across));
+   body*=smoothstep(-1.13,-.53,fore)*(1.-smoothstep(.38,.79,fore));
+   bend=max(bend,body);
    // Tufts brushed by the shoulder of the mower lean out and recoil.
    // Sample a lagging point along the actual path, including slide and turn.
    if (wake.z>.002 && radius<deck.z+3.){
-     vec2 behind=world-wake.xy;
+     vec2 behind=world-wake.xy-closest;
      float d=length(behind);
-     float edge=1.-smoothstep(deck.z-.04,deck.z+.54,d);
+     float edge=1.-smoothstep(deck.z-.04,deck.z+.83,d);
      float brush=wake.z*edge*(1.-bend);
      float rebound=smoothstep(.14,.54,d-deck.z);
-     press+=behind/max(d,.15)*brush*(.225-.397*rebound);
+     press+=behind/max(d,.15)*brush*(.356-.586*rebound);
      bend=max(bend,brush*.68);
    }
    if(helper.z>.5){
@@ -107,13 +123,13 @@ void main(){
      bend=max(bend,blast*.76);
    }
    float flex=kind==9.?.5:kind==6.?.8:kind==5.?1.17:1.;
-   vec2 drift=press+vec2(.071,.025)*wave*flex;
+   vec2 drift=press+vec2(.096,.048)*wave*flex;
    float rise=smoothstep(.0,.96,age-seed*.26);
-   height=(.34+.227*seed)*rise;
+   height=(.397+.265*seed)*rise;
    if(kind==1.||kind==6.)height*=1.46;
    if(kind==2.||kind==3.)height*=1.2;
    if(kind>7.)height*=1.64;
-   height*=1.-.54*bend;
+   height*=1.-.65*bend;
    if(flower){
      c=scanned?vec3(1.,.45,.018):kind==5.?
        (seed>.82?vec3(1.,.56,.45):vec3(1.,1.,.92)):vec3(1.,.92,.36);
@@ -131,22 +147,24 @@ void main(){
      float variation=fract(seed*33.+blade*.21);
      pos+=ray*(.035+.09*variation);
      height*=.86+.24*variation;
-     // Keep the silhouette when a blade bends into the fixed 38:24
+     // Keep the silhouette when a blade bends into the fixed 34:28
      // camera angle. Guide excess lean sideways, leaving its root planted.
      vec2 tip=(ray*.084+drift)*rise;
-     float excess=max(0.,tip.y-(height*.63-.13*rise));
+     float excess=max(0.,tip.y-(height*.823-.155*rise));
      tip.y-=excess;
      tip.x+=ray.x*excess*.62;
      pos+=vec2(position.x*.087,0.)+y*tip;
-     c*=.44+.52*y+.17*seed+.055*grain+.038*wave;
+     c*=.375+.594*y+.183*seed+.05*grain+.044*wave;
      c*=1.-.17*bend;
-     c+=vec3(.107,.057,.016)*y;
+     c+=vec3(.143,.073,.018)*y;
      if(kind==11.)c+=vec3(.15,.2,.27)*pow(max(0.,wave),5.);
      if(kind>=10.)c+=.13*sin(seed*71.+clock*3.);
    }
  }
  float clouds=smoothstep(.15,1.8,sin(world.x*.32+clock*.1)+sin(world.y*.52+world.x*.23+clock*.18));
- shade=c*light*(1.-shadows*(shadowWeight+clouds*.066));
+ vec2 arm=world-deck.xy;
+ float contactShade=1.-smoothstep(.49,1.22,length(arm-vec2(.11,.133)));
+ shade=c*light*(1.-shadows*min(.67,shadowWeight*1.18+clouds*.064+contactShade*.36));
  gl_Position=projectionMatrix*modelViewMatrix*vec4(pos.x,height*y,pos.y,1.);
 }`,
   fragmentShader: `

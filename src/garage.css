@@ -1,0 +1,247 @@
+#overlay.garage section {
+  background: #f9f7eb;
+  padding-inline: 13px;
+  max-height: 96%;
+  width: min(100%, 510px);
+}
+#overlay.garage header {
+  padding: 11px 2px 7px;
+}
+#overlay.garage main {
+  padding: 4px 1px 9px;
+  scrollbar-width: none;
+}
+.showroom {
+  background: white;
+  overflow: hidden;
+  border-radius: 24px;
+  box-shadow: 0 3px #c8d3bd;
+}
+.turntable {
+  position: relative;
+  height: clamp(186px, 28dvh, 268px);
+  isolation: isolate;
+  overflow: hidden;
+  background:
+    radial-gradient(ellipse at 50% 90%, #fff8cd 0%, transparent 62%),
+    linear-gradient(165deg, #78c4ae, #c9efce 77%);
+}
+.turntable:before,
+.turntable:after {
+  position: absolute;
+  content: '';
+  bottom: 4%;
+  height: 33%;
+  left: 8%;
+  right: 8%;
+  border-radius: 50%;
+  background: #f4ffe164;
+  box-shadow:
+    0 3px 0 #31695830,
+    0 10px 15px #31695824,
+    inset 0 0 0 2px #effff368;
+}
+.turntable:after {
+  inset: auto 13% 7%;
+  height: 27%;
+  background: none;
+  box-shadow: inset 0 0 0 1px #ffffff93;
+}
+.turntable canvas {
+  position: absolute;
+  inset: 0;
+  touch-action: none;
+  cursor: grab;
+  width: 100%;
+  height: 100%;
+  z-index: 1;
+}
+.turntable canvas:active {
+  cursor: grabbing;
+}
+.turntable button {
+  z-index: 2;
+  position: absolute;
+  top: calc(50% - 22px);
+  width: 43px;
+  height: 44px;
+  min-height: 44px;
+  min-width: 42px;
+  background: #ffffffbb;
+  box-shadow: 0 2px #36614533;
+  margin: 0;
+  padding: 0 0 4px;
+  border-radius: 50%;
+  font-size: 30px;
+}
+.turntable button:first-of-type {
+  left: 7px;
+}
+.turntable button:last-of-type {
+  right: 7px;
+}
+.orbit,
+.model-count {
+  position: absolute;
+  z-index: 2;
+  pointer-events: none;
+  color: #1b5245;
+}
+.model-count {
+  left: 13px;
+  top: 10px;
+  font-size: 12px;
+  font-weight: 900;
+  letter-spacing: 0.5px;
+}
+.orbit {
+  bottom: 3px;
+  left: calc(50% - 20px);
+  opacity: 0.66;
+}
+.orbit svg {
+  width: 40px;
+  height: 13px;
+}
+.spec {
+  padding: 11px 14px 13px;
+}
+.model-title {
+  font-size: 23px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-weight: 900;
+  letter-spacing: -0.65px;
+  line-height: 1.2;
+}
+.model-title small {
+  display: inline-block;
+  border-radius: 14px;
+  background: #def3d7;
+  color: #285e44;
+  padding: 4px 10px;
+  font-size: 12px;
+  letter-spacing: 0;
+}
+.spec > small {
+  margin-top: 2px;
+}
+.figures {
+  display: flex;
+  justify-content: space-around;
+  padding: 11px 0;
+  font-size: 16px;
+  font-weight: 900;
+  text-align: center;
+}
+.figures div {
+  flex: 1;
+  border-left: 1px solid #e0e5d9;
+}
+.figures div:first-child {
+  border: 0;
+}
+.figures small {
+  font-size: 11px;
+}
+.spec button {
+  margin: 0 0 2px;
+  min-height: 43px;
+}
+.spec button.installed {
+  background: #225a47;
+  color: white;
+  box-shadow: 0 3px #173b32;
+  opacity: 1;
+}
+.rack,
+.swatches {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px 7px;
+  margin: 15px 0;
+}
+.rack button,
+.swatches button {
+  position: relative;
+  flex-direction: column;
+  line-height: 1.1;
+  gap: 2px;
+  background: white;
+  border: 2px solid transparent;
+  margin: 0;
+  font-size: clamp(11px, 3.24vw, 13px);
+  padding: 3px 0 8px;
+}
+.rack button {
+  background: linear-gradient(
+    154deg,
+    color-mix(in srgb, var(--paint) 12%, white),
+    #fff 80%
+  );
+}
+.rack canvas {
+  display: block;
+  width: 94%;
+  height: auto;
+  pointer-events: none;
+}
+.rack button[aria-pressed='true'],
+.swatches button[aria-pressed='true'] {
+  border-color: #238558;
+  box-shadow: 0 3px #238558;
+  background: #d9f3d6;
+}
+.rack b {
+  position: absolute;
+  top: 4px;
+  right: 4px;
+  border-radius: 50%;
+  background: #218059;
+  color: white;
+  line-height: 17px;
+  width: 17px;
+  font-size: 11px;
+}
+.swatches i {
+  width: 28px;
+  height: 16px;
+  border-radius: 8px;
+  box-shadow: inset 0 -3px #20323b30;
+}
+.swatches button {
+  padding-top: 7px;
+}
+.swatches small {
+  font-size: 11px;
+}
+@media (orientation: landscape) and (min-width: 580px) {
+  #overlay.garage section {
+    width: min(95%, 880px);
+    padding-bottom: 7px;
+  }
+  #overlay.garage header {
+    padding-block: 5px;
+  }
+  .showroom {
+    display: grid;
+    grid-template-columns: 48% 52%;
+    align-items: center;
+  }
+  .turntable {
+    height: clamp(167px, 47dvh, 282px);
+  }
+  .spec {
+    padding-block: 5px;
+  }
+  .model-title {
+    font-size: 20px;
+  }
+  .figures {
+    padding: 7px 0;
+  }
+  .rack {
+    grid-template-columns: repeat(6, minmax(0, 1fr));
+  }
+}

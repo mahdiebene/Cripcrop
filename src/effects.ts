@@ -81,10 +81,10 @@ export function mowingEffects(scene: T.Scene, g: Game) {
     const now = g.p.time
     allowance = Math.min(
       12,
-      allowance + Math.max(0, now - previousTime) * (light ? 68 : 154),
+      allowance + Math.max(0, now - previousTime) * (light ? 76 : 174),
     )
     previousTime = now
-    const pieces = find ? 8 : light ? 1 : bright ? 5 : k === 0 ? 2 : 3
+    const pieces = find ? 8 : light ? 1 : bright ? 5 : k === 0 ? 3 : 4
     for (let i = 0; i < pieces; i++) {
       if (!find && allowance < 1) break
       const o = particles[find ? everyday + sparkle : cursor]
@@ -97,37 +97,46 @@ export function mowingEffects(scene: T.Scene, g: Game) {
       o.new = true
       // Some fragments stay in the slipstream and land between the wheels.
       // The rest fly clear of the tall fringe on the discharge side.
-      const sweep = !find && atDeck && random() < 0.29
-      const side = random() < 0.8 ? 1 : -1
+      const blade = !find && atDeck && i === 0
+      const sweep = !find && atDeck && !blade && random() < 0.36
+      const side = blade
+        ? vx * (x - g.r.x) + vz * (z - g.r.z) > 0
+          ? 1
+          : -1
+        : random() < 0.84
+          ? 1
+          : -1
       const spread =
         side *
         (sweep
-          ? -0.93 * random()
-          : 1.03 + 1.17 * random() + Math.min(0.8, 0.13 * speed))
+          ? -1.45 * random()
+          : 1.16 + 1.25 * random() + Math.min(0.83, 0.21 * speed))
       const back =
         (sweep ? 1.23 : 0.17) + random() * (1.24 + Math.min(1.05, 0.21 * speed))
       const dust = k === 7 && i === 1
       const petal = k === 5 && i === 0
       // Start just below the chute. Some pieces fall inside the wheel
       // tracks, the rest scatter over the tall grass to either side.
-      const offset = side * radius * (0.63 + 0.35 * random())
+      const edge = side > 0 ? g.rightWing : g.leftWing
+      const offset =
+        side * Math.min(radius, edge || radius) * (0.66 + 0.33 * random())
       const rear = sweep ? 0.32 : random() * 0.18
-      o.x = atDeck && !find ? g.r.x + vx * offset - vz * rear : x
-      o.z = atDeck && !find ? g.r.z + vz * offset + vx * rear : z
-      o.y = find ? 0.62 : 0.41
+      o.x = atDeck && !find && !blade ? g.r.x + vx * offset - vz * rear : x
+      o.z = atDeck && !find && !blade ? g.r.z + vz * offset + vx * rear : z
+      o.y = find ? 0.62 : blade ? 0.29 : 0.433
       o.vx = vx * spread - vz * back
       o.vz = vz * spread + vx * back
       o.vy =
-        (find ? 4.5 : sweep ? 1.36 : bright || petal ? 3.95 : 3.11) +
+        (find ? 4.5 : sweep ? 1.91 : bright || petal ? 4.21 : 3.38) +
         random() * 1.45 +
         Math.min(0.68, speed * 0.13)
       o.spin = side * (4.7 + random() * 7)
       o.flutter = petal ? 1 : find ? 0.3 : 0.62
       o.phase = random() * 6.28
       o.size =
-        (find ? 0.127 : petal ? 0.103 : sweep ? 0.096 : 0.123) *
+        (find ? 0.134 : petal ? 0.127 : sweep ? 0.105 : blade ? 0.153 : 0.118) *
         (0.81 + random() * 0.54)
-      o.wide = dust ? 1.58 : petal || find ? 1.61 : 1.12
+      o.wide = dust ? 1.58 : petal || find ? 1.61 : blade ? 0.779 : 1.05
       o.life = 0.7 + random() * 0.21
       const color = find
         ? i % 2
@@ -218,30 +227,44 @@ export function mowingEffects(scene: T.Scene, g: Game) {
   ).setUsage(T.DynamicDrawUsage)
   geometry.setAttribute('birth', birth)
   const now = new T.Vector2()
+  const hover = { value: 0 }
   const tracks = new T.InstancedMesh(
     geometry,
     new T.ShaderMaterial({
-      uniforms: { now: { value: now } },
+      uniforms: { now: { value: now }, hover },
       transparent: true,
       depthWrite: false,
       vertexShader: `
       attribute vec2 birth;
       uniform vec2 now;
+      uniform float hover;
       varying float density;
       varying float across;
+      varying float tread;
       void main(){
         vec2 age=now-birth;
         density=(1.-smoothstep(.45,4.15,age.x))*(1.-smoothstep(1.35,5.7,age.y));
+        if(hover>0.) density=(1.-smoothstep(.035,.59,age.x))*(1.-smoothstep(.25,2.35,age.y));
         across=uv.x*2.-1.;
+        tread=uv.y*3.+across*.38;
         gl_Position=projectionMatrix*modelViewMatrix*instanceMatrix*vec4(position,1.);
       }
     `,
       fragmentShader: `
+      uniform float hover;
       varying float density;
       varying float across;
+      varying float tread;
       void main(){
         float path=1.-smoothstep(.31,1.,abs(across));
-        gl_FragColor=vec4(.094,.303,.143,.37*density*path);
+        if(hover>0.){
+          vec3 rim=hover>1.5?vec3(.51,.4,1.):vec3(.055,.85,.89);
+          vec3 core=mix(rim,vec3(.69,1.,1.),1.-smoothstep(.08,.44,abs(across)));
+          gl_FragColor=vec4(core,.72*density*path);
+          return;
+        }
+        float rib=.71+.29*smoothstep(-.1,.16,sin(tread*6.283));
+        gl_FragColor=vec4(.077,.234,.12,.45*density*path*mix(1.,rib,smoothstep(.0,.35,abs(across))));
       }
     `,
     }),
@@ -253,18 +276,24 @@ export function mowingEffects(scene: T.Scene, g: Game) {
     prevAngle = 0,
     prevDistance = -1
   const previous = [new T.Vector2(), new T.Vector2()]
-  function tread(halfTrack: number, rear: number) {
+  function tread(
+    halfTrack: number,
+    rear: number,
+    angle: number,
+    shift: number,
+  ) {
+    hover.value = Math.max(0, g.m - 9)
     const { r } = g
     now.set(g.p.time, r.dist)
     // The outer wheel still rolls while pivoting in a small space.
     const wheelPath =
-      r.dist - prevDistance + halfTrack * Math.abs(r.a - prevAngle)
+      r.dist - prevDistance + halfTrack * Math.abs(angle - prevAngle)
     if (prevDistance >= 0 && wheelPath < 0.077) return
-    prevAngle = r.a
-    const sin = Math.sin(r.a),
-      cos = Math.cos(r.a)
+    prevAngle = angle
+    const sin = Math.sin(angle),
+      cos = Math.cos(angle)
     for (let i = 0; i < 2; i++) {
-      const lateral = i ? halfTrack : -halfTrack
+      const lateral = shift + (i ? halfTrack : -halfTrack)
       const x = r.x + cos * lateral + sin * rear,
         z = r.z - sin * lateral + cos * rear
       const p = previous[i]
@@ -274,7 +303,11 @@ export function mowingEffects(scene: T.Scene, g: Game) {
       if (prevDistance >= 0 && length < 0.8 && length > 0.005) {
         pose.position.set((x + p.x) / 2, 0.042, (z + p.y) / 2)
         pose.rotation.set(0, Math.atan2(dx, dz), 0)
-        pose.scale.set(g.m >= 5 ? 0.18 : 0.137, 1, length + 0.012)
+        pose.scale.set(
+          hover.value ? 0.346 : g.m >= 5 ? 0.18 : 0.137,
+          1,
+          length + 0.012,
+        )
         pose.updateMatrix()
         tracks.setMatrixAt(next, pose.matrix)
         birth.setXY(next, now.x, now.y)
@@ -297,7 +330,13 @@ export function mowingEffects(scene: T.Scene, g: Game) {
   reset()
   return {
     reset,
-    update(dt: number, halfTrack: number, rear: number) {
+    update(
+      dt: number,
+      halfTrack: number,
+      rear: number,
+      angle = g.r.a,
+      shift = 0,
+    ) {
       if (!settings.particles) {
         if (tracks.count || chips.count || prevDistance >= 0) reset()
         return
@@ -307,7 +346,7 @@ export function mowingEffects(scene: T.Scene, g: Game) {
         chips.count = 0
         for (const o of particles) o.life = 0
       }
-      tread(halfTrack, rear)
+      tread(halfTrack, rear, angle, shift)
     },
   }
 }

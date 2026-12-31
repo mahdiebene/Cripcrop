@@ -1,3 +1,4 @@
+import { garageMenu, showroom } from './garage.ts'
 import {
   android,
   full,
@@ -85,6 +86,8 @@ export function ui(
     main = overlay.querySelector('main')!,
     p = g.p,
     s = p.settings
+  let studio: ReturnType<typeof showroom> | undefined
+  let selected = g.p.machine
   let active = '',
     tab = 0,
     timer = 0,
@@ -409,46 +412,7 @@ export function ui(
           menu('contracts', p.mode === 4 ? 'restore' : 'up')
         )
       case 'garage':
-        return (
-          '<p>Width · speed · power. Earn mastery by cutting grass with each machine.</p>' +
-          machines
-            .map(([name, a, b, c, , paint, perk], i) =>
-              row(
-                '<b style="color:#' +
-                  paint.toString(16).padStart(6, '0') +
-                  '">●</b> ' +
-                  name,
-                a +
-                  ' m · ' +
-                  b +
-                  ' m/s · ' +
-                  c +
-                  ' hp<br>' +
-                  perk +
-                  ' · Lv ' +
-                  Math.min(10, Math.floor(Math.sqrt(p.xp[i] / 12000))),
-                p.owned.includes(i)
-                  ? button(
-                      p.machine === i ? 'Equipped' : 'Use',
-                      'equip:' + i,
-                      p.machine === i ? 'active' : '',
-                    )
-                  : price(g.dealer(i), 'equip:' + i),
-              ),
-            )
-            .join('') +
-          '<h3>Paint shop</h3>' +
-          ['Factory', 'Honey · 5 jobs', 'Ice · 9 finds']
-            .map((name, i) =>
-              button(
-                name,
-                'paint:' + i,
-                p.paint === i ? 'active' : '',
-                i === 1 ? p.complete < 5 : i === 2 && !p.items.every(Boolean),
-              ),
-            )
-            .join('')
-        )
+        return garageMenu(g, selected)
       case 'shop':
       case 'up':
         return (
@@ -709,6 +673,9 @@ export function ui(
   function open(id: string, keep = false) {
     if (!active || !id) stop()
     if (!active && id) g.save()
+    if (active === 'garage' && id !== 'garage') studio?.hide()
+    if (id === 'garage' && active !== id) selected = p.machine
+    overlay.classList.toggle('garage', id === 'garage')
     active = id
     overlay.classList.toggle('home', id === 'home')
     overlay.hidden = !id
@@ -732,6 +699,10 @@ export function ui(
         '<button aria-label="Resume"',
       )
     main.innerHTML = contents()
+    if (active === 'garage') {
+      studio ??= showroom(g)
+      studio.mount(selected)
+    }
     if (active === 'contracts') overview(el('overview') as HTMLCanvasElement, g)
     main.scrollTop = y
   }
@@ -801,6 +772,9 @@ export function ui(
           ping(820)
         }
         break
+      case 'inspect':
+        selected = i
+        return open('garage')
       case 'equip':
         if (g.equip(i)) {
           dirty = true
@@ -906,8 +880,18 @@ export function ui(
         return replace(defaults())
     }
     if (dirty) g.save()
-    open(active, true)
+    open(active, active !== 'garage')
   })
   bindDisplay(display)
-  return { hud, toast, open, back, fullscreen, paused: () => !!active }
+  return {
+    preview: (t: number) => {
+      if (active === 'garage') studio?.step(t)
+    },
+    hud,
+    toast,
+    open,
+    back,
+    fullscreen,
+    paused: () => !!active,
+  }
 }

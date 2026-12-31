@@ -177,8 +177,55 @@ export class Field {
   near(x: number, z: number) {
     return this.bins.get(Math.floor(x / 4) * 1024 + Math.floor(z / 4)) || []
   }
+  // Distance available to a telescoping wing along the axle. The normal
+  // collision bins extend one metre beyond each object, so sample the
+  // segment at short intervals, even with all width attachments installed.
+  wing(
+    x: number,
+    z: number,
+    ux: number,
+    uz: number,
+    span: number,
+    bound: boolean,
+  ) {
+    if (span <= 0.74) return span
+    let limit = span
+    if (bound) {
+      const h = this.half - 0.045
+      if (Math.abs(ux) > 0.001)
+        limit = Math.min(limit, (h - Math.sign(ux) * x) / Math.abs(ux))
+      if (Math.abs(uz) > 0.001)
+        limit = Math.min(limit, (h - Math.sign(uz) * z) / Math.abs(uz))
+    }
+    for (let d = 0.53; d < limit + 0.61; d += 1.14) {
+      for (const o of this.near(x + ux * d, z + uz * d)) {
+        const dx = o.x - x,
+          dz = o.z - z,
+          along = dx * ux + dz * uz,
+          across = dx * uz - dz * ux
+        const clearance =
+          o.r + (o.type === 'tree' || o.type === 'pine' ? -0.11 : 0.09)
+        const overlap = clearance * clearance - across * across
+        // Ease the wing in before its outside lip reaches the obstacle.
+        // A hard ray intersection alone would snap it in at the tangent.
+        if (along > 0 && Math.abs(across) < clearance + 0.53) {
+          const blend = clamp(
+            (clearance + 0.53 - Math.abs(across)) / 0.53,
+            0,
+            1,
+          )
+          const depth = Math.sqrt(Math.max(0, overlap))
+          limit = Math.min(
+            limit,
+            span + (along - depth - span) * blend * blend * (3 - 2 * blend),
+          )
+        }
+      }
+    }
+    return Math.max(0.7, limit)
+  }
   slide(x: number, z: number, bound = true, vx = 0, vz = 0) {
-    const h = this.half - 0.27
+    const h = this.half - 0.398
     if (bound) {
       x = clamp(x, -h, h)
       z = clamp(z, -h, h)
@@ -187,10 +234,10 @@ export class Field {
       const dx = x - o.x,
         dz = z - o.z,
         d = Math.hypot(dx, dz)
-      if (d < o.r + 0.32) {
+      if (d < o.r + 0.535) {
         // Project onto the obstacle and keep sliding even for a head-on
         // approach. Hedges stay solid so the maze still needs steering.
-        const radius = o.r + 0.32
+        const radius = o.r + 0.535
         const tangent = (dz * vx - dx * vz) / (d || 1)
         const boost =
           o.type === 'hedge'

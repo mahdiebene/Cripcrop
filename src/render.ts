@@ -1,3 +1,6 @@
+import { driveEffects } from './driveEffects.ts'
+import { canopyWindow } from './grove.ts'
+import { impacts } from './contact.ts'
 import * as T from 'three'
 import { mower, landscape, helperDrone } from './models.ts'
 import {
@@ -40,6 +43,9 @@ export function view(g: Game, canvas: HTMLCanvasElement) {
   const linkage = new Linkage()
   // Keep GPU timestamps relative to this page even with an old save.
   const origin = g.p.time
+  const guide = new Suspension()
+  let lastX = g.r.x,
+    lastZ = g.r.z
   const roll = new Suspension(),
     pitch = new Suspension()
   let model: ReturnType<typeof mower>,
@@ -73,11 +79,16 @@ export function view(g: Game, canvas: HTMLCanvasElement) {
       !g.endless ||
       Math.hypot(follow.x - g.r.x, follow.z - g.r.z) > 8
     ) {
+      driveFx.clear()
+      collisions.clear()
       follow.reset(g.r.x, g.r.z)
       wake.reset(g.r.x, g.r.z)
       linkage.reset(g.r.bag / g.capacity)
       previousRun = g.r
       wheelTravel = g.r.dist
+      lastX = g.r.x
+      lastZ = g.r.z
+      guide.reset()
       roll.reset()
       pitch.reset()
       heading = g.r.a
@@ -107,11 +118,39 @@ export function view(g: Game, canvas: HTMLCanvasElement) {
     machineKey = key
     linkage.reset(g.r.bag / g.capacity)
     effects.reset()
+    driveFx.clear()
     if (model) release(model.group)
     model = mower(g)
     scene.add(model.group)
   }
   const effects = mowingEffects(scene, g)
+  const driveFx = driveEffects(scene, g)
+  const collisions = impacts(scene, g)
+  g.contact = (x, z, nx, nz, type, force) => {
+    let palette: number[] | undefined
+    if (
+      (type === 'tree' || type === 'pine') &&
+      motionEnabled(g.p.settings.motion)
+    ) {
+      const f = g.field
+      const tree = land
+        .get(f)
+        ?.trees.find(
+          (o) =>
+            Math.abs(o.userData.x + f.offsetX - x) < 0.01 &&
+            Math.abs(o.userData.z + f.offsetZ - z) < 0.01,
+        )
+      if (tree) {
+        Object.assign(tree.userData, {
+          impact: t,
+          dir: Math.atan2(nx, nz),
+          power: Math.min(1, force * 0.45),
+        })
+        palette = tree.userData.palette
+      }
+    }
+    collisions.hit(x, z, nx, nz, type, force, palette)
+  }
   const atmosphere = nature(scene, g)
   const shade = new T.Mesh(
     new T.PlaneGeometry(2, 2),
@@ -164,7 +203,7 @@ export function view(g: Game, canvas: HTMLCanvasElement) {
       gl.getPixelRatio() !== d
     )
       gl.setDrawingBufferSize(w, h, d)
-    const size = ((w < h ? 10.2 : 9.8) * (1 + g.m * 0.049)) / s.zoom,
+    const size = ((w < h ? 8.45 : 8.32) * (1 + g.m * 0.049)) / s.zoom,
       unit = size / Math.min(w, h)
     cam.left = -(cam.right = w * unit * 0.5)
     cam.bottom = -(cam.top = h * unit * 0.5)
@@ -181,7 +220,12 @@ export function view(g: Game, canvas: HTMLCanvasElement) {
     follow.step(r.x, r.z, dt, animate)
     const cx = follow.x,
       cz = follow.z
-    cam.position.set(cx, 38, cz + 24)
+    cam.position.set(cx, 34, cz + 28)
+    g.updateWings()
+    const span = g.leftWing + g.rightWing,
+      shift = (g.rightWing - g.leftWing) * 0.5
+    canopyWindow(r.x, r.z, Math.min(2, span * 0.5), 28 / 34)
+    const kick = collisions.step(dt)
     cam.lookAt(cx, 0, cz)
     // Pad every plane by more than the distance the fixed-angle camera
     // can move before the next visibility update, including diagonal motion.
@@ -220,7 +264,13 @@ export function view(g: Game, canvas: HTMLCanvasElement) {
     uniforms.shadows.value = +s.shadow
     const flow = animate ? Math.min(1, g.pace * 0.7) : 0
     uniforms.travel.value.set(-Math.sin(r.a) * flow, -Math.cos(r.a) * flow)
-    uniforms.deck.value.set(r.x, r.z, g.width / 2)
+    uniforms.deck.value.set(r.x, r.z, Math.min(0.78, g.width / 2))
+    uniforms.axle.value.set(
+      g.leftWing,
+      g.rightWing,
+      Math.cos(r.a),
+      -Math.sin(r.a),
+    )
     uniforms.clock.value = t
     uniforms.elapsed.value = g.p.time - origin
     uniforms.wake.value.set(wake.x, wake.z, wake.strength)
@@ -247,27 +297,17 @@ export function view(g: Game, canvas: HTMLCanvasElement) {
           tree.visible = false
           continue
         }
-        const radius = tree.userData.r
-        const dx = x + f.offsetX - r.x,
-          dz = z + f.offsetZ - r.z
-        const cover = Math.hypot(dx, (dz - 1.15 * radius) * 0.86)
-        // Taper the canopy only where it crosses the camera-to-deck sight
-        // line. A trunk-local pivot keeps the roots fixed while it sways.
-        const target =
-          0.11 +
-          0.89 *
-            T.MathUtils.smoothstep(
-              cover,
-              1.09 * radius + 0.46,
-              1.92 * radius + 0.91,
-            )
-        const size = animate
-          ? tree.scale.y + (target - tree.scale.y) * (1 - Math.exp(-dt * 13))
-          : target
+        const { impact, dir, power = 0 } = tree.userData
+        const dtHit = t - impact
+        const sway =
+          animate && dtHit < 1.5
+            ? Math.sin(dtHit * 16) * Math.exp(-dtHit * 3.35) * power * 0.258
+            : 0
         tree.visible = true
-        tree.scale.set(0.57 + 0.43 * size, size, 0.57 + 0.43 * size)
+        tree.rotation.x = -Math.cos(dir) * sway
         tree.rotation.z =
-          uniforms.wind.value * 0.022 * Math.sin(t * 1.37 + z + x * 0.24)
+          Math.sin(dir) * sway +
+          uniforms.wind.value * 0.03 * Math.sin(t * 1.37 + z + x * 0.24)
       }
       l.repair.forEach((o, i) => {
         const v = g.progress >= (i + 1) * 0.18 || g.p.decor[f.world] > i
@@ -279,24 +319,46 @@ export function view(g: Game, canvas: HTMLCanvasElement) {
     priorSpeed = g.pace
     // Suspension moves the chassis but leaves the contact patches on the lawn.
     const lean = roll.step(
-      clamp(-g.turnRate * g.pace * 0.0065, -0.1, 0.1),
+      clamp(-g.turnRate * g.pace * 0.012, -0.15, 0.15),
       dt,
       19,
     )
-    const tilt = pitch.step(clamp(acceleration * 0.004, -0.068, 0.068), dt, 22)
+    const tilt = pitch.step(clamp(acceleration * 0.007, -0.11, 0.11), dt, 22)
     const bounce =
       g.m >= 10
-        ? 0.085 + 0.04 * Math.sin(t * 3)
-        : Math.min(g.pace, 4) * 0.005 * Math.sin(r.dist * 6.1)
+        ? 0.128 + 0.083 * Math.sin(t * 3)
+        : Math.min(g.pace, 4) *
+            (0.008 * Math.sin(r.dist * 6.1) + 0.006 * Math.sin(r.dist * 11.3)) +
+          0.015 * g.load * Math.sin(t * 35)
     model.group.position.set(r.x, 0.04, r.z)
-    model.group.rotation.y = r.a
-    model.chassis.position.y = animate ? bounce : 0
-    model.chassis.rotation.set(animate ? tilt : 0, 0, animate ? lean : 0)
+    // Let the front axle follow the tangent as the bumper slides past a
+    // tree. Keep the control heading independent, so it returns smoothly.
+    const dx = r.x - lastX,
+      dz = r.z - lastZ
+    const slip = dx * Math.cos(r.a) - dz * Math.sin(r.a)
+    const run = -dx * Math.sin(r.a) - dz * Math.cos(r.a)
+    const deflection =
+      Math.hypot(dx, dz) > 0.0004
+        ? clamp(-Math.atan2(slip, Math.max(0.00001, run)), -0.95, 0.95)
+        : 0
+    const assist = guide.step(deflection, dt, 19)
+    lastX = r.x
+    lastZ = r.z
+    model.group.rotation.y =
+      r.a + (animate ? assist * Math.min(0.53, 0.685 / span) : 0)
+    model.chassis.position.y = animate ? bounce + kick.lift : 0
+    model.chassis.rotation.set(
+      animate ? tilt + kick.pitch : 0,
+      animate ? kick.yaw : 0,
+      animate ? lean + kick.roll : 0,
+    )
     const distance = Math.max(0, r.dist - wheelTravel)
     const yaw = r.a - heading
     heading = r.a
     wheelTravel = r.dist
-    model.drive(distance, yaw, g.turnRate, g.width)
+    model.drive(distance, yaw, g.turnRate + (animate ? assist * 10 : 0), span)
+    model.deck.position.x = shift
+    model.deck.rotation.z = animate ? kick.roll * 0.39 : 0
     const fraction = Math.min(r.bag / g.capacity, 1)
     linkage.step(
       dt,
@@ -315,7 +377,11 @@ export function view(g: Game, canvas: HTMLCanvasElement) {
       0.19 + fill,
       0.25 + 0.75 * fill,
     )
-    model.handle.rotation.set(linkage.pitch.value, linkage.yaw.value, 0)
+    model.handle.rotation.set(
+      linkage.pitch.value * 1.55,
+      linkage.yaw.value * 1.78,
+      animate ? -lean * 0.48 : 0,
+    )
     model.fan.rotation.y = linkage.phase
     if (model.parts)
       model.parts.pose(
@@ -323,11 +389,17 @@ export function view(g: Game, canvas: HTMLCanvasElement) {
         animate ? g.turnRate : 0,
         animate ? g.load : 0,
         animate ? t : 0,
+        span,
+        shift,
       )
     for (let i = 0; i < model.blades.length; i++)
       model.blades[i].rotation.y = linkage.phase * (i % 2 ? -2 : 2)
-    shade.position.set(r.x + 0.07, 0.047, r.z + 0.085)
-    shade.scale.set(g.width * 0.73, g.m < 5 ? 0.86 : 1.06, 1)
+    shade.position.set(
+      r.x + 0.085 + Math.cos(r.a) * shift,
+      0.057,
+      r.z + 0.098 - Math.sin(r.a) * shift,
+    )
+    shade.scale.set(span * 0.832, g.m < 5 ? 1.01 : 1.24, 1)
     shade.rotation.z = r.a
     shade.visible = s.shadow
     drone.root.visible = !!g.drone && !(g.p.mode === 3 && g.p.trial === 4)
@@ -345,8 +417,25 @@ export function view(g: Game, canvas: HTMLCanvasElement) {
       drone.pose(t)
       droneShadow.position.set(X + 0.09, 0.044, Z + 0.06)
     }
+    driveFx.step(
+      dt,
+      t,
+      linkage.phase,
+      model.deck,
+      model.chassis,
+      model.blades.length,
+      model.width,
+      animate,
+    )
     const rearWheel = model.wheels[1].position
-    effects.update(dt, Math.abs(rearWheel.x), rearWheel.z)
+    const hover = g.m >= 10
+    effects.update(
+      dt,
+      hover ? span * 0.344 : Math.abs(rearWheel.x),
+      hover ? 0.036 : rearWheel.z,
+      model.group.rotation.y,
+      hover ? shift : 0,
+    )
     atmosphere(t, cx, cz, cam, animate)
     scene.fog = g.sky === 4 ? mist : null
     gl.render(scene, cam)

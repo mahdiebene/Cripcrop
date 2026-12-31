@@ -1,3 +1,4 @@
+import { gardenTree, canopyMaterial } from './grove.ts'
 import * as T from 'three'
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js'
 import { machines, rng, worlds } from './data.ts'
@@ -5,6 +6,7 @@ import type { Field } from './field.ts'
 import type { Game } from './game.ts'
 import { scenery } from './scenery.ts'
 import { mechanism } from './mechanisms.ts'
+import { apron, tire, cowl, foliage, petal, trim } from './shapes.ts'
 const geos = [
   new T.BoxGeometry(),
   new T.IcosahedronGeometry(0.55, 1),
@@ -13,10 +15,22 @@ const geos = [
   new RoundedBoxGeometry(1, 1, 1, 1, 0.17),
   new T.DodecahedronGeometry(0.58),
   new T.CircleGeometry(0.5, 12).rotateX(-Math.PI / 2),
+  apron,
+  tire,
+  cowl,
+  foliage,
+  petal,
+  trim,
 ]
 const material = new T.MeshStandardMaterial({
   roughness: 0.84,
   flatShading: true,
+})
+const enamel = new T.MeshStandardMaterial({ roughness: 0.36, metalness: 0.09 })
+const leafLight = new T.MeshStandardMaterial({
+  roughness: 1,
+  flatShading: true,
+  vertexColors: true,
 })
 const shade = new T.MeshBasicMaterial({
   transparent: true,
@@ -53,7 +67,13 @@ class Build {
       if (items.length) {
         const mesh = new T.InstancedMesh(
           geos[i],
-          shadow ? shade : material,
+          shadow
+            ? shade
+            : i === 10
+              ? leafLight
+              : i === 7 || i === 9 || i === 12 || i === 4
+                ? enamel
+                : material,
           items.length,
         )
         items.forEach(({ mat, col }, j) => {
@@ -71,34 +91,77 @@ const dark = 0x20323b,
   cream = 0xfff4d3,
   steel = 0x98aab4,
   brown = 0x985438
-export function mower(g: Game) {
+export function mower(g: Game, preview?: number) {
   const b = new Build(),
     p = b.put,
-    m = g.m,
+    m = preview ?? g.m,
     paint =
       g.p.paint === 1 ? 0xffb61a : g.p.paint === 2 ? 0x48edff : machines[m][5],
-    W = g.width
+    W = preview === undefined ? g.width : g.widthAt(m)
   const group = new T.Group(),
     chassis = new T.Group(),
     motor = new Build(),
     bars = new Build(),
     deck = new T.Group(),
-    shell = m === 11 ? new Build() : b,
+    shell = new Build(),
     panel = shell.put,
     wheels: T.Group[] = [],
     blades: T.Group[] = []
   let cab = m > 4 && m < 10,
     bot = m >= 10,
     H = cab ? 1.4 : 1
-  panel(4, dark, 0, 0.19, 0, W * 0.95, 0.22, 0.92)
-  panel(4, paint, 0, 0.31, 0, W * 0.91, 0.22, 0.88)
-  panel(4, cream, 0, 0.368, -0.42, W * 0.68, 0.05, 0.038)
+  const lacquer = new T.Color(paint)
+  const deep = lacquer.clone().multiplyScalar(0.45).getHex()
+  const highlight = lacquer.clone().lerp(new T.Color(0xffefcf), 0.28).getHex()
+  const accent =
+    m === 3 || m === 5 || m === 9 ? 0x253745 : bot ? 0x68fdff : cream
+  const core = bot ? 1.35 : cab ? 1.23 : Math.min(W * 0.94, 1.43)
+  panel(7, black, 0, 0.165, 0, W * 0.984, 0.196, 1.035)
+  panel(7, deep, 0, 0.245, -0.012, W * 0.966, 0.158, 1.035)
+  panel(7, paint, 0, 0.316, 0, W * 0.96, 0.204, 0.999)
+  // Rolled nose, bumper stripe and two inset headlamps.
+  const nose = Math.min(core * 0.85, 1.04)
+  p(7, black, 0, 0.37, -0.424, nose, 0.206, 0.293)
+  p(7, paint, 0, 0.444, -0.411, nose * 0.977, 0.122, 0.266)
+  p(7, accent, 0, 0.5, -0.43, nose * 0.162, 0.027, 0.185)
+  for (const side of [-1, 1]) {
+    p(
+      7,
+      0xffdc86,
+      side * nose * 0.355,
+      0.395,
+      -0.554,
+      nose * 0.17,
+      0.097,
+      0.065,
+    )
+    p(
+      7,
+      0xffffe9,
+      side * nose * 0.355,
+      0.411,
+      -0.575,
+      nose * 0.133,
+      0.063,
+      0.043,
+    )
+    p(7, deep, side * core * 0.355, 0.379, 0.064, 0.184, 0.122, 0.652)
+    p(7, highlight, side * core * 0.354, 0.433, 0.046, 0.089, 0.033, 0.58)
+  }
+
   const decks = m === 9 ? 3 : m >= 4 || g.lv(20) ? 2 : 1
   for (let j = 0; j < decks; j++) {
     let x = W * ((j + 0.5) / decks - 0.5),
       w = W / decks
-    panel(2, dark, x, 0.17, -0.05, w, 0.15, w * 0.8)
-    panel(2, paint, x, 0.258, -0.05, w * 0.97, 0.09, w * 0.78)
+    const depth = Math.min(1.5, w * 0.78)
+    panel(8, black, x, 0.147, -0.05, w, 0.17, depth)
+    panel(8, deep, x, 0.221, -0.05, w * 0.989, 0.113, depth * 0.993)
+    panel(8, paint, x, 0.293, -0.05, w * 0.985, 0.171, depth * 0.976)
+    if (m >= 4) {
+      panel(12, accent, x, 0.373, -0.05, w * 0.92, 0.248, depth * 0.917)
+      panel(8, paint, x, 0.371, -0.05, w * 0.82, 0.091, depth * 0.811)
+    }
+
     let spin = new Build()
     for (let k = 0; k < 3 + (m % 3); k++)
       spin.put(
@@ -107,7 +170,7 @@ export function mower(g: Game) {
         0,
         0,
         0,
-        w,
+        Math.min(w * 0.94, depth * 0.99),
         0.036,
         0.055,
         0,
@@ -121,43 +184,93 @@ export function mower(g: Game) {
   for (let side of [-1, 1]) {
     for (let front of [-1, 1]) {
       const t = new Build(),
-        r = front > 0 ? 0.215 * H : 0.175 * H
-      t.put(2, black, 0, 0, 0, r * 2, 0.165 * H, r * 2, 0, 0, Math.PI / 2)
-      for (let k = 0; k < 12; k++) {
-        let a = (k * Math.PI) / 6
+        rear = front > 0
+      const r = (rear ? 0.266 : 0.211) * H
+      const breadth = (rear ? 0.229 : 0.183) * H
+      if (!bot) {
         t.put(
-          0,
-          dark,
-          0,
-          Math.sin(a) * r,
-          Math.cos(a) * r,
-          0.17 * H,
-          0.052,
-          0.036,
-          -a,
-        )
-      }
-      for (let j = 0; j < 3; j++)
-        t.put(
-          2,
-          [steel, cream, paint][j],
-          side * (0.09 * H + j * 0.012),
+          8,
+          0x19202b,
           0,
           0,
-          r * (1.32 - 0.4 * j),
-          0.03,
-          r * (1.32 - 0.4 * j),
+          0,
+          r * 1.96,
+          breadth,
+          r * 1.96,
           0,
           0,
           Math.PI / 2,
         )
-      let wheel = t.group()
-      wheel.position.set(side * Math.min(W * 0.42, 0.74), r, front * 0.373 * H)
+        for (let k = 0; k < 14; k++) {
+          const a = (k * Math.PI) / 7
+          t.put(
+            0,
+            k % 2 ? 0x29323c : 0x313b44,
+            0,
+            Math.sin(a) * r * 0.978,
+            Math.cos(a) * r * 0.978,
+            breadth * 0.91,
+            0.081 * H,
+            0.035 * H,
+            -a,
+            0,
+            k % 2 ? 0.17 : -0.17,
+          )
+        }
+        const rim = (color: number, x: number, size: number, w: number) =>
+          t.put(
+            2,
+            color,
+            side * (breadth * 0.5 + x),
+            0,
+            0,
+            r * size,
+            w,
+            r * size,
+            0,
+            0,
+            Math.PI / 2,
+          )
+        rim(black, -0.006, 1.58, 0.04)
+        rim(cream, 0.01, 1.35, 0.04)
+        rim(deep, 0.027, 1.07, 0.04)
+        rim(paint, 0.041, 0.905, 0.04)
+        rim(steel, 0.056, 0.41, 0.035)
+        for (let k = 0; k < 5; k++) {
+          const a = k * Math.PI * 0.4
+          t.put(
+            2,
+            black,
+            side * (breadth * 0.5 + 0.062),
+            Math.sin(a) * r * 0.336,
+            Math.cos(a) * r * 0.336,
+            0.028,
+            0.011,
+            0.028,
+            0,
+            0,
+            Math.PI / 2,
+          )
+        }
+      }
+      const wheel = t.group()
+      wheel.position.set(
+        side * Math.min(W * 0.421, cab ? 0.702 : 0.58),
+        r,
+        front * (rear ? 0.416 : 0.398) * H,
+      )
       group.add(wheel)
       wheel.userData = { radius: r, front: front < 0 }
       wheels.push(wheel)
     }
-    p(4, cream, side * 0.29, 0.438, -0.385, 0.15, 0.09, 0.07)
+    if (cab) {
+      p(7, deep, side * 0.582, 0.741, 0.53, 0.336, 0.145, 0.846)
+      p(9, paint, side * 0.582, 0.805, 0.53, 0.334, 0.118, 0.843)
+      p(7, 0xff6943, side * 0.58, 0.81, 0.93, 0.22, 0.08, 0.063)
+      p(7, steel, side * 0.709, 0.369, 0.052, 0.29, 0.072, 0.38)
+      for (let i = -1; i < 2; i++)
+        p(0, black, side * 0.715, 0.406, 0.05 + 0.087 * i, 0.211, 0.018, 0.035)
+    }
     if (m < 5) {
       bars.put(2, steel, side * 0.315, 0.78, 0.99, 0.054, 1.56, 0.054, 0.98)
       bars.put(2, black, side * 0.315, 1.164, 1.596, 0.071, 0.22, 0.071, 0.98)
@@ -167,8 +280,31 @@ export function mower(g: Game) {
   if (m < 5) {
     bars.put(2, black, 0, 1.215, 1.65, 0.093, 0.71, 0.093, 0, 0, Math.PI / 2)
     bars.put(4, paint, 0, 1.224, 1.65, 0.35, 0.097, 0.096)
-    const bin = 0.55 + g.lv(6) * 0.027
-    p(4, 0x314550, 0, 0.398, 0.55, bin, 0.38, 0.44)
+    const bin = 0.55 + g.lv(6, m) * 0.027
+    p(7, 0x243640, 0, 0.394, 0.639, bin + 0.02, 0.439, 0.59)
+    p(7, 0x455959, 0, 0.479, 0.648, bin, 0.181, 0.574)
+    p(7, black, 0, 0.575, 0.619, bin + 0.055, 0.102, 0.467)
+    for (let k = -2; k <= 2; k++)
+      p(4, 0x20323b, k * 0.082, 0.404, 0.932, 0.036, 0.232, 0.022)
+    bars.put(2, black, 0, 1.151, 1.617, 0.062, 0.62, 0.062, 0, 0, Math.PI / 2)
+    bars.put(7, cream, 0, 1.27, 1.654, 0.121, 0.022, 0.077)
+    // Bowden cable curves along one side of the handle.
+    for (let i = 0; i < 8; i++) {
+      const f = (i + 0.5) / 8
+      bars.put(
+        2,
+        black,
+        0.272 - 0.14 * Math.sin(f * Math.PI),
+        0.472 + 0.661 * f,
+        0.392 + 1.17 * f,
+        0.023,
+        0.182,
+        0.023,
+        1.058,
+        0,
+        0.27 * Math.cos(Math.PI * f),
+      )
+    }
     p(4, black, 0, 0.59, 0.55, bin - 0.06, 0.03, 0.28)
     p(4, steel, 0, 0.533, 0.768, bin * 0.46, 0.037, 0.032)
     for (const side of [-1, 1]) {
@@ -176,7 +312,13 @@ export function mower(g: Game) {
       p(4, cream, side * 0.259, 0.779, -0.29, 0.048, 0.035, 0.079)
     }
   } else if (cab) {
-    p(4, paint, 0, 0.45, 0.29, 1.135, 0.46, 1.02)
+    p(7, paint, 0, 0.45, 0.29, 1.135, 0.46, 1.02)
+    p(7, 0x323b42, 0, 0.642, 0.293, 0.932, 0.146, 0.837)
+    p(7, 0x61402b, 0, 0.865, 0.312, 0.59, 0.126, 0.528)
+    p(7, 0xb66a35, 0, 1.05, 0.49, 0.56, 0.42, 0.128, -0.14)
+    for (const side of [-1, 1])
+      p(7, black, side * 0.293, 0.97, 0.359, 0.094, 0.121, 0.419)
+    p(12, 0x171e2a, 0, 1.137, 0.013, 0.463, 0.54, 0.463, 0.37)
     p(4, black, 0, 0.75, 0.315, 0.65, 0.2, 0.59)
     p(4, dark, 0, 0.98, 0.59, 0.67, 0.6, 0.18, -0.14)
     p(2, black, 0, 0.89, -0.09, 0.07, 0.49, 0.07, 0.37)
@@ -186,7 +328,11 @@ export function mower(g: Game) {
         p(0, dark, s * 0.47, 1.215, 0.62, 0.076, 1.59, 0.08)
     if (m === 7 || m === 9) {
       p(4, dark, 0, 1.94, 0.29, 1.3, 0.091, 1.13)
-      p(4, paint, 0, 2, 0.29, 1.27, 0.13, 1.1)
+      p(7, paint, 0, 2, 0.29, 1.34, 0.169, 1.2)
+      for (const side of [-1, 1]) {
+        p(7, cream, side * 0.455, 2.09, 0.255, 0.054, 0.017, 0.83)
+        p(2, dark, side * 0.486, 1.448, -0.12, 0.067, 1.04, 0.067, 0.076)
+      }
       for (const side of [-1, 1]) {
         p(4, cream, side * 0.469, 2.061, -0.166, 0.18, 0.076, 0.113)
         p(4, dark, side * 0.564, 2.064, 0.32, 0.036, 0.032, 0.76)
@@ -203,11 +349,91 @@ export function mower(g: Game) {
     }
   }
   let z = cab ? -0.48 : -0.05
-  p(4, black, 0, 0.518, z, 0.605 * H, 0.35 * H, 0.58 * H)
-  p(4, paint, 0, 0.688 * H, z, 0.61 * H, 0.18, 0.6 * H)
+  const hood = bot ? 0.972 : 0.735 * H,
+    length = bot ? 1.005 : 0.739 * H
+  p(7, black, 0, 0.535 * H, z, hood * 0.953, 0.398 * H, length * 0.965)
+  p(7, deep, 0, 0.61 * H, z, hood, 0.119 * H, length)
+  p(9, paint, 0, 0.681 * H, z, hood, 0.314 * H, length)
+  p(7, paint, 0, 0.814 * H, z + 0.039, hood * 0.643, 0.059 * H, length * 0.698)
+  if (!bot) {
+    for (const side of [-1, 1]) {
+      p(
+        7,
+        accent,
+        side * hood * 0.31,
+        0.801 * H,
+        z + 0.048,
+        0.047,
+        0.032,
+        length * 0.6,
+        0,
+        0,
+        -side * 0.26,
+      )
+      for (let k = -1; k <= 1; k++)
+        p(
+          4,
+          0x25373b,
+          side * hood * 0.481,
+          0.555 * H,
+          z + k * 0.105,
+          0.039,
+          0.121 * H,
+          0.048,
+          -0.29,
+        )
+    }
+    p(7, black, 0, 0.606 * H, z - length * 0.478, hood * 0.68, 0.188 * H, 0.079)
+    for (let i = -3; i <= 3; i++)
+      p(
+        4,
+        steel,
+        i * hood * 0.076,
+        0.601 * H,
+        z - length * 0.521,
+        0.024,
+        0.117 * H,
+        0.018,
+      )
+  } else {
+    for (const side of [-1, 1]) {
+      const x = side * W * 0.344
+      panel(9, deep, x, 0.381, 0, 0.87, 0.252, 0.888)
+      panel(12, 0x49fcff, x, 0.512, 0, 0.742, 0.521, 0.742)
+      panel(8, black, x, 0.451, 0, 0.548, 0.128, 0.548)
+      if (m === 10) {
+        panel(12, 0x5ecada, x, 0.529, 0, 0.481, 0.277, 0.481)
+        panel(9, 0x84ffff, x, 0.554, 0, 0.271, 0.084, 0.271)
+      }
+      panel(
+        9,
+        paint,
+        side * W * 0.175,
+        0.467,
+        0.193,
+        0.98,
+        0.262,
+        0.417,
+        0,
+        side * 0.11,
+      )
+      panel(
+        7,
+        0xa2fffc,
+        side * W * 0.178,
+        0.6,
+        0.18,
+        0.587,
+        0.024,
+        0.053,
+        0,
+        side * 0.11,
+      )
+    }
+  }
   if (m === 0 || m === 2 || m === 5 || m === 8) {
-    p(2, dark, 0, 0.79 * H, z, 0.425, 0.11, 0.425)
-    p(2, black, 0, 0.856 * H, z, 0.33, 0.04, 0.33)
+    p(2, dark, 0, 0.822 * H, z, 0.473, 0.11, 0.473)
+    p(2, black, 0, 0.866 * H, z, 0.389, 0.04, 0.389)
     for (let k = 0; k < 6; k++) {
       const a = (k * Math.PI) / 3
       motor.put(
@@ -231,21 +457,160 @@ export function mower(g: Game) {
         4,
         bot ? 0x55fafa : dark,
         0,
-        0.795 * H,
+        0.849 * H,
         z + i * 0.082,
         0.38,
         0.026,
         0.045,
       )
-  p(2, steel, 0.346, 0.62 * H, z + 0.14, 0.084, 0.35 * H, 0.084)
-  p(2, dark, 0.346, 0.795 * H, z + 0.14, 0.102, 0.035, 0.102)
+  if (m === 0) {
+    // Two enamel cheeks on the hand reel and a wide brass drive belt.
+    for (const side of [-1, 1]) {
+      p(7, deep, side * 0.381, 0.46, -0.452, 0.106, 0.18, 0.345, 0.29)
+      p(7, paint, side * 0.43, 0.323, -0.548, 0.086, 0.191, 0.339, 0.86)
+      p(
+        2,
+        0xffc954,
+        side * 0.471,
+        0.24,
+        -0.648,
+        0.112,
+        0.041,
+        0.112,
+        0,
+        0,
+        Math.PI / 2,
+      )
+    }
+    p(12, 0xf7bc39, 0, 0.881, z, 0.441, 0.23, 0.441)
+  } else if (m === 1) {
+    // Twin removable battery cases with charge indicators.
+    for (const side of [-1, 1]) {
+      p(7, black, side * 0.48, 0.546, 0.066, 0.243, 0.307, 0.562)
+      p(9, cream, side * 0.48, 0.687, 0.071, 0.218, 0.153, 0.523)
+      p(7, dark, side * 0.48, 0.757, 0.124, 0.132, 0.031, 0.253)
+      for (let n = -1; n <= 1; n++)
+        p(4, 0x65ff91, side * 0.48, 0.78, 0.124 + n * 0.071, 0.089, 0.019, 0.04)
+    }
+  } else if (m === 2) {
+    for (const side of [-1, 1]) {
+      p(
+        2,
+        black,
+        side * 0.395,
+        0.551,
+        -0.157,
+        0.243,
+        0.358,
+        0.243,
+        0,
+        0,
+        -side * 0.63,
+      )
+      for (let f = 0; f < 4; f++)
+        p(
+          2,
+          steel,
+          side * (0.405 + f * 0.031),
+          0.576 + f * 0.043,
+          -0.157,
+          0.284,
+          0.025,
+          0.284,
+          0,
+          0,
+          -side * 0.63,
+        )
+      p(
+        7,
+        deep,
+        side * 0.524,
+        0.76,
+        -0.157,
+        0.221,
+        0.083,
+        0.232,
+        0,
+        0,
+        -side * 0.63,
+      )
+    }
+  } else if (m === 3) {
+    for (const side of [-1, 1]) {
+      p(2, dark, side * 0.534, 0.597, -0.021, 0.087, 0.959, 0.087, 1.18)
+      p(2, dark, side * 0.534, 0.558, 0.41, 0.087, 0.58, 0.087, -0.11)
+      p(7, paint, side * 0.524, 0.568, -0.102, 0.159, 0.161, 0.541, 0.38)
+    }
+    p(2, black, 0, 0.809, 0.419, 0.124, 1.17, 0.124, 0, 0, Math.PI / 2)
+    for (let k = -2; k < 3; k++)
+      p(4, 0xffcb38, k * 0.21, 0.864, 0.419, 0.111, 0.029, 0.094, 0, -0.28)
+  } else if (m === 4) {
+    for (const side of [-1, 1]) {
+      panel(12, steel, side * W * 0.312, 0.521, 0, 0.463, 0.568, 0.463)
+      panel(
+        7,
+        dark,
+        side * W * 0.213,
+        0.436,
+        0.27,
+        0.41,
+        0.119,
+        0.132,
+        0,
+        side * 0.39,
+      )
+    }
+  } else if (m === 6 || m === 8) {
+    for (const side of [-1, 1]) {
+      p(2, dark, side * 0.438, 1.101, 0.72, 0.081, 1.14, 0.081, 0.145)
+      p(2, steel, side * 0.438, 1.413, 0.766, 0.093, 0.108, 0.093, 0.145)
+    }
+    p(2, black, 0, 1.642, 0.8, 0.104, 0.959, 0.104, 0, 0, Math.PI / 2)
+    p(7, paint, 0, 1.642, 0.796, 0.573, 0.124, 0.12)
+  }
+  if (m === 5 || m === 7 || m === 9) {
+    p(2, black, 0.421, 1.08, -0.432, 0.102, 0.711, 0.102)
+    p(2, steel, 0.421, 1.17, -0.432, 0.142, 0.342, 0.142)
+    p(2, dark, 0.421, 1.432, -0.432, 0.131, 0.049, 0.131)
+    p(2, 0x768593, 0.421, 1.458, -0.432, 0.082, 0.011, 0.082)
+  }
+  if (cab) {
+    for (const side of [-1, 1]) {
+      p(7, 0xf6b931, side * 0.303, 0.965, -0.962, 0.183, 0.127, 0.094)
+      p(7, 0xffffda, side * 0.303, 0.97, -1.01, 0.142, 0.083, 0.028)
+    }
+    p(7, steel, 0, 0.451, -0.99, 1.036, 0.125, 0.131)
+  }
+  if (bot) {
+    // A recessed optical panel with twin lenses facing the lawn.
+    p(7, 0x202c48, 0, 0.694, -0.507, 0.659, 0.228, 0.141)
+    for (const side of [-1, 1]) {
+      p(
+        8,
+        0x6bffff,
+        side * 0.172,
+        0.716,
+        -0.566,
+        0.117,
+        0.049,
+        0.117,
+        Math.PI / 2,
+      )
+      p(7, 0x27b9d0, side * 0.402, 0.73, 0.012, 0.079, 0.051, 0.547)
+    }
+  }
+  if (m === 11) {
+    p(12, 0x62edff, 0, 0.871, 0.053, 0.564, 0.54, 0.564)
+    p(9, deep, 0, 0.902, 0.045, 0.498, 0.154, 0.498)
+    p(5, 0x82ffff, 0, 1.026, 0.055, 0.258, 0.241, 0.258)
+  }
   if (m === 10) {
-    p(4, black, 0, 0.997, 0.28, 0.651, 0.135, 0.188)
+    p(4, black, 0, 0.933, 0.28, 0.651, 0.262, 0.188)
     p(4, 0x207e9b, 0, 1.062, 0.28, 0.54, 0.018, 0.061)
-  } else if (bot || g.lv(22))
+  } else if (!bot && g.lv(22))
     p(1, 0x5eedff, 0, 0.99, 0.305, 0.255, 0.255, 0.255)
   if (g.lv(25)) panel(4, steel, 0, 0.25, -0.6, W * 0.7, 0.18, 0.32)
-  if (g.mastery >= 3) p(3, 0xffc522, 0, 0.99, z, 0.2, 0.3, 0.2)
+  if (g.p.xp[m] >= 108000) p(3, 0xffc522, 0, 0.99, z, 0.2, 0.3, 0.2)
   const roller = new T.Group()
   if (m === 0) {
     // Segments follow a helix between the two end plates. The reel turns
@@ -258,10 +623,10 @@ export function mower(g: Game) {
         const a = (k * Math.PI * 2) / 3 + 0.26 * i
         reel.put(
           0,
-          k === 0 ? cream : steel,
+          k === 0 ? 0xffc327 : steel,
           shaft * ((i + 0.5) / 8 - 0.5),
-          Math.sin(a) * 0.083,
-          Math.cos(a) * 0.083,
+          Math.sin(a) * 0.122,
+          Math.cos(a) * 0.122,
           shaft * 0.139,
           0.031,
           0.034,
@@ -272,7 +637,7 @@ export function mower(g: Game) {
       }
     }
     roller.add(reel.group())
-    roller.position.set(0, 0.213, -0.572)
+    roller.position.set(0, 0.215, -0.676)
     chassis.add(roller)
     for (const side of [-1, 1])
       p(
@@ -280,7 +645,7 @@ export function mower(g: Game) {
         paint,
         side * shaft * 0.5,
         0.213,
-        -0.572,
+        -0.676,
         0.212,
         0.04,
         0.212,
@@ -297,8 +662,10 @@ export function mower(g: Game) {
     for (let i = -4; i <= 4; i++)
       p(4, steel, i * 0.18, 0.239, -0.52, 0.074, 0.117, 0.43, 0.38)
   if (m === 4 || m === 9)
-    for (let i of [-1, 1]) p(2, dark, i * W * 0.312, 0.437, 0, 0.42, 0.19, 0.42)
+    for (let i of [-1, 1])
+      panel(2, dark, i * W * 0.312, 0.437, 0, 0.42, 0.19, 0.42)
   if (m === 8) {
+    const p = panel
     for (const side of [-1, 1]) {
       const span = W * 0.5 - 0.62
       p(
@@ -319,10 +686,10 @@ export function mower(g: Game) {
   }
   if (m === 11) {
     for (const side of [-1, 1]) {
-      const x = side * W * 0.305
+      const x = side * W * 0.344
       panel(2, 0x392e68, x, 0.417, 0.036, 0.59, 0.078, 0.59)
-      panel(2, 0x52becb, x, 0.453, 0.036, 0.314, 0.041, 0.314)
-      panel(5, 0x9fffff, x, 0.51, 0.036, 0.217, 0.137, 0.217)
+      panel(2, 0x52becb, x, 0.527, 0.036, 0.314, 0.041, 0.314)
+      panel(5, 0x9fffff, x, 0.586, 0.036, 0.217, 0.137, 0.217)
     }
     for (let i = -3; i <= 3; i++)
       panel(5, 0x72ffff, i * W * 0.108, 0.45, -0.34, 0.2, 0.18, 0.32)
@@ -332,8 +699,8 @@ export function mower(g: Game) {
       p(4, 0xfa4242, s * 0.37, 0.396, -0.49, 0.098, 0.156, 0.244)
   if (m < 5) {
     // Reinforced discharge chute, deck rivets and handle crossbar.
-    p(4, dark, W * 0.44, 0.255, 0.08, 0.22, 0.186, 0.32, 0, -0.19, 0.22)
-    p(4, paint, W * 0.43, 0.34, 0.08, 0.24, 0.08, 0.31, 0, -0.19, 0.22)
+    panel(4, dark, W * 0.44, 0.255, 0.08, 0.22, 0.186, 0.32, 0, -0.19, 0.22)
+    panel(4, paint, W * 0.43, 0.34, 0.08, 0.24, 0.08, 0.31, 0, -0.19, 0.22)
     bars.put(2, steel, 0, 0.94, 1.24, 0.038, 0.65, 0.038, 0, 0, Math.PI / 2)
     for (const side of [-1, 1]) {
       p(2, cream, side * 0.235, 0.55, 0.705, 0.041, 0.043, 0.041)
@@ -348,6 +715,7 @@ export function mower(g: Game) {
     handle.position.set(0, 0.346, 0.342)
     grip.position.copy(handle.position).multiplyScalar(-1)
     handle.add(grip)
+    handle.scale.z = 1.1
     chassis.add(handle)
     for (const side of [-1, 1])
       p(
@@ -370,7 +738,7 @@ export function mower(g: Game) {
   const fill = new T.Group()
   if (m < 5 && !g.relax && !g.lv(21)) {
     const pile = new Build()
-    const bin = 0.46 + g.lv(6) * 0.027
+    const bin = 0.46 + g.lv(6, m) * 0.027
     for (let i = 0; i < 7; i++)
       pile.put(
         5,
@@ -390,7 +758,7 @@ export function mower(g: Game) {
   }
   const parts = mechanism(m, W)
   if (parts) (m === 11 ? deck : chassis).add(parts.mesh)
-  if (shell !== b) deck.add(shell.group())
+  deck.add(shell.group())
   chassis.add(b.group(), fan, deck)
   group.add(chassis)
   return {
@@ -407,7 +775,7 @@ export function mower(g: Game) {
     parts,
     drive(distance: number, yaw: number, steer: number, width: number) {
       // Only the cutting heads extend. Keep tires and sensor housing rigid.
-      if (m === 11) deck.scale.x = width / W
+      deck.scale.x = width / W
       for (const wheel of wheels) {
         const travel = distance + wheel.position.x * yaw
         wheel.rotation.order = 'YXZ'
@@ -482,41 +850,15 @@ export function landscape(g: Game, f: Field) {
       v = out ? z : 0
     if (out)
       s.put(6, 0x133f26, x + 0.43 * r, -0.143, z - 0.38 * r, 3.25 * r, 1, 3 * r)
-    q(2, brown, u, 1 * r, v, 0.4 * r, 2 * r, 0.43 * r)
-    if (pine)
-      for (let k = 0; k < 3; k++)
-        q(
-          3,
-          k === 2 ? 0xf0fbff : leaf,
-          u,
-          (1.56 + k * 0.75) * r,
-          v,
-          (2.7 - k * 0.49) * r,
-          1.87 * r,
-          (2.7 - k * 0.49) * r,
-        )
-    else
-      for (let i = 0; i < 6; i++) {
-        let a = i * 2.51
-        q(
-          1,
-          new T.Color(leaf).multiplyScalar(0.68 + i * 0.112).getHex(),
-          u + Math.sin(a) * 0.655 * r,
-          (1.59 + i * 0.225) * r,
-          v + Math.cos(a) * 0.62 * r,
-          1.79 * r,
-          1.64 * r,
-          1.7 * r,
-        )
-      }
+    const palette = gardenTree(q, p, u, v, r, x, z, w, f.seed, leaf, pine, out)
     if (!out) {
-      // Keep a visible stump and root circle when the canopy eases away.
-      p(2, 0x965031, x, 0.22 * r, z, r * 0.81, 0.46 * r, r * 0.81)
-      p(2, 0xe8ac6a, x, 0.46 * r, z, r * 0.65, 0.018, r * 0.65)
-      p(2, 0xbe8549, x, 0.478 * r, z, r * 0.39, 0.01, r * 0.39)
-      let group = t.group()
+      const group = t.group()
+      for (const child of group.children) {
+        const mesh = child as T.InstancedMesh
+        mesh.material = canopyMaterial(mesh.material as T.Material)
+      }
       group.position.set(x, 0, z)
-      group.userData = { x, z, r }
+      group.userData = { x, z, r, palette, impact: -10, dir: 0 }
       trees.push(group)
     }
   }

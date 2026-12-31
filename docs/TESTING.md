@@ -13,6 +13,14 @@ python3 -m zipfile -e "$work/site.zip" "$work/site"
 PREVIOUS_SITE="$work/site" npm run test:update
 ```
 
+## Version 1.5.0
+
+Run `npm run showroom` and `npm run contact` with the same Chromium settings as the other browser checks. The first opens a fresh garage, checks the grid and drag interaction, previews six unowned machines, verifies the equipped mower stays unchanged and captures the landscape view. The second drives into the starting apple tree with a held direction.
+
+- Chromium 159 with software WebGL rendered the garage in portrait and landscape. The turntable, twelve thumbnails and inspection without purchase passed. The fleet test switched equipment through the garage and cut grass on the Sunday Reel, Pivot Z, Widewing, Orbit AI and Nova Flux. Holding forward into the apple tree cut fresh grass and slid the mower around the trunk.
+- The Node tests exercised all twelve machines at two deck widths, 140 campaign transitions, 120 challenge maps and all eight challenges. The first upgrade was affordable at 41 seconds on the simulated route.
+- Android build 7 passed v2 and v3 signature checks. The APK's twelve game assets matched the static build. The install and frame rate on a physical Android device remain unverified.
+
 ## Version 1.4.0
 
 Chromium 159 ran the production build with software WebGL on the Termux host. The screen checks passed at 360 × 800, 393 × 873, 412 × 915, 800 × 360, 915 × 412, 1280 × 720 and 1920 × 1080. Touch cutting, menu navigation, refresh and offline reload passed.
